@@ -141,14 +141,6 @@ $ringSizes = [300, 372, 452, 542, 644, 758, 884, 1000];
       <?php endif; ?>
       <span><?= htmlspecialchars($wsName, ENT_QUOTES, 'UTF-8') ?></span>
     </a>
-
-    <div class="join">
-      <span class="join-lbl" id="lblTopSwitch">New to <?= htmlspecialchars($wsName, ENT_QUOTES, 'UTF-8') ?>?</span>
-      <a href="#register" id="btnToggleMode" onclick="toggleAuthMode(event)">
-        <span id="lblToggleAction">Create account</span>
-        <svg viewBox="0 0 24 24"><use href="#floo-arrow" /></svg>
-      </a>
-    </div>
   </header>
 
   <!-- Sign-in / Register Form -->
@@ -190,11 +182,6 @@ $ringSizes = [300, 372, 452, 542, 644, 758, 884, 1000];
         </button>
       </label>
 
-      <div class="forgot-row rise" id="wrapForgotRow">
-        <span style="color:#8b93a4;">Default pass: <code>admin123</code></span>
-        <a class="forgot" href="#forgot" onclick="showForgotPasswordHint(event)">Forgot password?</a>
-      </div>
-
       <button
         id="btnAuthSubmit"
         class="primary rise"
@@ -206,45 +193,6 @@ $ringSizes = [300, 372, 452, 542, 644, 758, 884, 1000];
         <svg viewBox="0 0 24 24"><use href="#floo-arrow" /></svg>
       </button>
     </form>
-
-    <div class="or rise">
-      <i></i>
-      <span>or</span>
-      <i></i>
-    </div>
-
-    <div class="floo-soc-grid rise">
-      <button class="soc" type="button" onclick="ssoSignIn('Google')">
-        <svg viewBox="0 0 24 24"><use href="#floo-google" /></svg>
-        <span>Google</span>
-      </button>
-
-      <button class="soc" type="button" onclick="ssoSignIn('Facebook')">
-        <svg viewBox="0 0 512 512"><use href="#floo-facebook" /></svg>
-        <span>Facebook</span>
-      </button>
-    </div>
-
-    <?php if (!empty($demoUsers)): ?>
-      <div class="floo-demo-box rise">
-        <div class="floo-demo-title">
-          <span>Quick Role Sign-In</span>
-          <span>1-Click Fill</span>
-        </div>
-        <div class="floo-demo-chips">
-          <?php foreach ($demoUsers as $du): ?>
-            <button
-              type="button"
-              class="floo-demo-chip"
-              onclick="fillDemoAccount('<?= htmlspecialchars((string) $du['email'], ENT_QUOTES, 'UTF-8') ?>')"
-              title="<?= htmlspecialchars((string) $du['full_name'] . ' (' . (string) $du['email'] . ')', ENT_QUOTES, 'UTF-8') ?>"
-            >
-              <?= htmlspecialchars((string) $du['role'], ENT_QUOTES, 'UTF-8') ?>
-            </button>
-          <?php endforeach; ?>
-        </div>
-      </div>
-    <?php endif; ?>
   </main>
 
   <!-- Footer -->
