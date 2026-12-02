@@ -882,8 +882,25 @@ final class TenantManager
         $platform = MasterDatabase::getPlatformProfile();
         $platName = $platform['platform_name'] ?: 'Branchly';
         $subject = "[{$platName}] Reset Password Akun Anda";
-        $body = "Halo,\n\nKami menerima permintaan reset password untuk akun {$clean} di workspace {$tenant['workspace_name']}.\n\nKlik link berikut untuk membuat password baru (berlaku 30 menit):\n{$resetUrl}\n\nJika Anda tidak merasa meminta reset ini, abaikan email ini.\n";
-        @mail($clean, $subject, $body, "Content-Type: text/plain; charset=UTF-8\r\n");
+        $plainBody = "Halo,\n\nKami menerima permintaan reset password untuk akun {$clean} di workspace {$tenant['workspace_name']}.\n\nKlik link berikut untuk membuat password baru (berlaku 30 menit):\n{$resetUrl}\n\nJika Anda tidak merasa meminta reset ini, abaikan email ini.\n";
+        $safePlat = htmlspecialchars($platName, ENT_QUOTES, 'UTF-8');
+        $safeWs = htmlspecialchars((string) $tenant['workspace_name'], ENT_QUOTES, 'UTF-8');
+        $safeUrl = htmlspecialchars($resetUrl, ENT_QUOTES, 'UTF-8');
+        $htmlBody = "
+            <div style=\"font-family:Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;border:1px solid #e5e7eb;border-radius:16px;\">
+              <h2 style=\"margin:0 0 12px;color:#0f172a;\">{$safePlat} — Reset Password</h2>
+              <p style=\"color:#475569;font-size:14px;line-height:1.6;\">Kami menerima permintaan reset password untuk akun <strong>{$clean}</strong> di workspace <strong>{$safeWs}</strong>.</p>
+              <p style=\"margin:22px 0;\">
+                <a href=\"{$safeUrl}\" style=\"display:inline-block;padding:12px 22px;background:#1d7347;color:#ffffff;text-decoration:none;border-radius:999px;font-weight:700;font-size:14px;\">Buat Password Baru</a>
+              </p>
+              <p style=\"color:#64748b;font-size:12.5px;line-height:1.5;\">Link berlaku selama 30 menit. Jika tombol tidak berfungsi, salin URL berikut:<br><span style=\"word-break:break-all;\">{$safeUrl}</span></p>
+            </div>
+        ";
+        try {
+            Mailer::send($clean, $subject, $htmlBody, $plainBody);
+        } catch (Throwable $mailErr) {
+            MasterDatabase::logAudit($clean, 'password_reset_mail_error', 'user', $clean, $mailErr->getMessage());
+        }
 
         MasterDatabase::logAudit($clean, 'request_password_reset', 'user', $clean, "Workspace: {$tenant['workspace_name']}");
 

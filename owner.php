@@ -660,42 +660,106 @@ $ringSizes = [300, 372, 452, 542, 644, 758, 884, 1000];
             </div>
           </div>
 
-          <form class="fy-card" onsubmit="savePlatformForm(event)" style="display:grid;gap:14px;max-width:680px;">
-            <label style="display:grid;gap:5px;font-size:13px;font-weight:600;color:var(--muted-foreground);">
-              Nama Platform
-              <input type="text" id="inpPlatName" class="fy-input" required>
-            </label>
-            <label style="display:grid;gap:5px;font-size:13px;font-weight:600;color:var(--muted-foreground);">
-              Tagline Portal
-              <input type="text" id="inpPlatTagline" class="fy-input" required>
-            </label>
-            <label style="display:grid;gap:5px;font-size:13px;font-weight:600;color:var(--muted-foreground);">
-              URL Logo Platform (Opsional)
-              <input type="text" id="inpPlatLogo" class="fy-input" placeholder="https://... atau path gambar">
-            </label>
-            <label style="display:grid;gap:5px;font-size:13px;font-weight:600;color:var(--muted-foreground);">
-              Link Order / WhatsApp Sales (Opsional)
-              <input type="text" id="inpPlatContact" class="fy-input" placeholder="https://wa.me/628... atau link checkout">
-            </label>
-            <label style="display:flex;align-items:flex-start;gap:10px;padding:12px 14px;border-radius:14px;background:var(--muted);cursor:pointer;">
-              <input type="checkbox" id="chkPublicLanding" style="margin-top:3px;accent-color:var(--fy-700);">
-              <span style="font-size:13px;">
-                <strong style="display:block;color:var(--foreground);">Aktifkan Landing Page Publik di Root URL</strong>
-                Jika dicentang, pengunjung yang belum login ke <code>index.php</code> akan diarahkan ke <code>landing.php</code> (bukan langsung ke <code>login.php</code>).
-              </span>
-            </label>
-            <div style="padding:12px 14px;border-radius:14px;background:var(--muted);display:grid;gap:6px;">
-              <span style="font-size:12.5px;font-weight:700;color:var(--foreground);">Multi-Tenant Auto-Post Cron URL</span>
-              <span style="font-size:12px;color:var(--muted-foreground);">Jalankan via Cron Job server (mis. setiap 5 menit) agar posting terjadwal semua tenant aktif tetap terbit otomatis.</span>
-              <div style="display:flex;gap:8px;align-items:center;">
-                <input type="text" id="inpCronUrl" class="fy-input" readonly style="font-family:monospace;font-size:12px;height:36px;">
-                <button type="button" class="fy-btn-sm fy-ghost" onclick="copyText(document.getElementById('inpCronUrl').value, 'Cron URL disalin!')">Copy</button>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:18px;align-items:start;">
+            <form class="fy-card" onsubmit="savePlatformForm(event)" style="display:grid;gap:14px;">
+              <div>
+                <h2 style="margin:0;font-size:18px;font-weight:600;">Identitas Portal &amp; Cron</h2>
+                <p style="margin:3px 0 0;font-size:13px;color:var(--muted-foreground);">Tampil di halaman Login, Aktivasi, dan Landing.</p>
               </div>
-            </div>
-            <div>
-              <button type="submit" class="fy-btn-pill fy-primary">Simpan Pengaturan Platform</button>
-            </div>
-          </form>
+              <label style="display:grid;gap:5px;font-size:13px;font-weight:600;color:var(--muted-foreground);">
+                Nama Platform
+                <input type="text" id="inpPlatName" class="fy-input" required>
+              </label>
+              <label style="display:grid;gap:5px;font-size:13px;font-weight:600;color:var(--muted-foreground);">
+                Tagline Portal
+                <input type="text" id="inpPlatTagline" class="fy-input" required>
+              </label>
+              <label style="display:grid;gap:5px;font-size:13px;font-weight:600;color:var(--muted-foreground);">
+                URL Logo Platform (Opsional)
+                <input type="text" id="inpPlatLogo" class="fy-input" placeholder="https://... atau path gambar">
+              </label>
+              <label style="display:grid;gap:5px;font-size:13px;font-weight:600;color:var(--muted-foreground);">
+                Link Order / WhatsApp Sales (Opsional)
+                <input type="text" id="inpPlatContact" class="fy-input" placeholder="https://wa.me/628... atau link checkout">
+              </label>
+              <label style="display:flex;align-items:flex-start;gap:10px;padding:12px 14px;border-radius:14px;background:var(--muted);cursor:pointer;">
+                <input type="checkbox" id="chkPublicLanding" style="margin-top:3px;accent-color:var(--fy-700);">
+                <span style="font-size:13px;">
+                  <strong style="display:block;color:var(--foreground);">Aktifkan Landing Page Publik di Root URL</strong>
+                  Jika dicentang, pengunjung yang belum login ke <code>index.php</code> akan diarahkan ke <code>landing.php</code>.
+                </span>
+              </label>
+              <div style="padding:12px 14px;border-radius:14px;background:var(--muted);display:grid;gap:6px;">
+                <span style="font-size:12.5px;font-weight:700;color:var(--foreground);">Multi-Tenant Auto-Post Cron URL</span>
+                <span style="font-size:12px;color:var(--muted-foreground);">Jalankan via Cron Job server (mis. setiap 5 menit).</span>
+                <div style="display:flex;gap:8px;align-items:center;">
+                  <input type="text" id="inpCronUrl" class="fy-input" readonly style="font-family:monospace;font-size:12px;height:36px;">
+                  <button type="button" class="fy-btn-sm fy-ghost" onclick="copyText(document.getElementById('inpCronUrl').value, 'Cron URL disalin!')">Copy</button>
+                </div>
+              </div>
+              <div>
+                <button type="submit" class="fy-btn-pill fy-primary">Simpan Pengaturan Platform</button>
+              </div>
+            </form>
+
+            <form class="fy-card" onsubmit="saveSmtpForm(event)" style="display:grid;gap:14px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                <div>
+                  <h2 style="margin:0;font-size:18px;font-weight:600;">Email SMTP (Lupa Password)</h2>
+                  <p style="margin:3px 0 0;font-size:13px;color:var(--muted-foreground);">Gunakan Hostinger Email (<code>smtp.hostinger.com</code>) atau Gmail SMTP.</p>
+                </div>
+                <span class="own-badge is-amber" id="lblSmtpStatusBadge">Belum Diset</span>
+              </div>
+              <div style="display:grid;grid-template-columns:1fr 110px;gap:10px;">
+                <label style="display:grid;gap:5px;font-size:13px;font-weight:600;color:var(--muted-foreground);">
+                  SMTP Host
+                  <input type="text" id="inpSmtpHost" class="fy-input" placeholder="smtp.hostinger.com">
+                </label>
+                <label style="display:grid;gap:5px;font-size:13px;font-weight:600;color:var(--muted-foreground);">
+                  Port
+                  <input type="number" id="inpSmtpPort" class="fy-input" value="465">
+                </label>
+              </div>
+              <div style="display:grid;grid-template-columns:130px 1fr;gap:10px;">
+                <label style="display:grid;gap:5px;font-size:13px;font-weight:600;color:var(--muted-foreground);">
+                  Enkripsi
+                  <select id="inpSmtpEnc" class="fy-input">
+                    <option value="ssl">SSL (465)</option>
+                    <option value="tls">TLS (587)</option>
+                    <option value="none">None (25)</option>
+                  </select>
+                </label>
+                <label style="display:grid;gap:5px;font-size:13px;font-weight:600;color:var(--muted-foreground);">
+                  SMTP Username / Email
+                  <input type="email" id="inpSmtpUser" class="fy-input" placeholder="noreply@irfdesign.id">
+                </label>
+              </div>
+              <label style="display:grid;gap:5px;font-size:13px;font-weight:600;color:var(--muted-foreground);">
+                SMTP Password
+                <input type="password" id="inpSmtpPass" class="fy-input" placeholder="Kosongkan jika tidak mengubah password tersimpan">
+              </label>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                <label style="display:grid;gap:5px;font-size:13px;font-weight:600;color:var(--muted-foreground);">
+                  From Email
+                  <input type="email" id="inpSmtpFromEmail" class="fy-input" placeholder="noreply@irfdesign.id">
+                </label>
+                <label style="display:grid;gap:5px;font-size:13px;font-weight:600;color:var(--muted-foreground);">
+                  From Name
+                  <input type="text" id="inpSmtpFromName" class="fy-input" placeholder="Branchly Support">
+                </label>
+              </div>
+              <div>
+                <button type="submit" class="fy-btn-pill fy-primary">Simpan Konfigurasi SMTP</button>
+              </div>
+              <div style="padding-top:12px;border-top:1px solid var(--border);display:grid;gap:8px;">
+                <span style="font-size:12.5px;font-weight:700;color:var(--muted-foreground);">Uji Pengiriman Email</span>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                  <input type="email" id="inpSmtpTestTo" class="fy-input" style="flex:1;min-width:190px;height:38px;" placeholder="Email tujuan test (mis. gmail Anda)">
+                  <button type="button" class="fy-btn-sm fy-ghost" onclick="sendTestSmtpEmail()">Kirim Test Email</button>
+                </div>
+              </div>
+            </form>
+          </div>
         </div>
 
         <!-- VIEW 5: AUDIT LOG -->
@@ -1058,6 +1122,21 @@ $ringSizes = [300, 372, 452, 542, 644, 758, 884, 1000];
       document.getElementById('inpPlatContact').value = ownerState.platform.platform_order_contact || '';
       document.getElementById('chkPublicLanding').checked = String(ownerState.platform.public_landing_enabled || '0') === '1';
       document.getElementById('inpCronUrl').value = ownerState.cronUrl || '';
+
+      const smtp = data.smtp || {};
+      document.getElementById('inpSmtpHost').value = smtp.host || '';
+      document.getElementById('inpSmtpPort').value = smtp.port || 465;
+      document.getElementById('inpSmtpEnc').value = smtp.encryption || 'ssl';
+      document.getElementById('inpSmtpUser').value = smtp.user || '';
+      document.getElementById('inpSmtpPass').value = '';
+      document.getElementById('inpSmtpPass').placeholder = smtp.has_password ? 'Password tersimpan (isi untuk mengganti)' : 'Password akun email';
+      document.getElementById('inpSmtpFromEmail').value = smtp.from_email || '';
+      document.getElementById('inpSmtpFromName').value = smtp.from_name || '';
+      const smtpBadge = document.getElementById('lblSmtpStatusBadge');
+      if (smtpBadge) {
+        smtpBadge.textContent = smtp.configured ? 'SMTP Aktif' : 'Belum Diset';
+        smtpBadge.className = 'own-badge ' + (smtp.configured ? 'is-green' : 'is-amber');
+      }
 
       document.getElementById('inpOwnName').value = ownerState.owner.full_name || '';
       document.getElementById('inpOwnEmail').value = ownerState.owner.email || '';
@@ -1456,6 +1535,40 @@ $ringSizes = [300, 372, 452, 542, 644, 758, 884, 1000];
       document.getElementById('inpOwnNewPw').value = '';
       sayToast(data.message);
       await loadOwnerBootstrap();
+    } catch (err) {
+      sayToast(err.message, true);
+    }
+  }
+
+  async function saveSmtpForm(e) {
+    e.preventDefault();
+    try {
+      const data = await ownerApi('save_smtp_settings', {
+        smtp_host: document.getElementById('inpSmtpHost').value.trim(),
+        smtp_port: Number(document.getElementById('inpSmtpPort').value || 465),
+        smtp_encryption: document.getElementById('inpSmtpEnc').value,
+        smtp_user: document.getElementById('inpSmtpUser').value.trim(),
+        smtp_pass: document.getElementById('inpSmtpPass').value,
+        smtp_from_email: document.getElementById('inpSmtpFromEmail').value.trim(),
+        smtp_from_name: document.getElementById('inpSmtpFromName').value.trim()
+      });
+      sayToast(data.message);
+      await loadOwnerBootstrap();
+    } catch (err) {
+      sayToast(err.message, true);
+    }
+  }
+
+  async function sendTestSmtpEmail() {
+    const to = document.getElementById('inpSmtpTestTo').value.trim();
+    if (!to) {
+      sayToast('Masukkan email tujuan test terlebih dahulu.', true);
+      return;
+    }
+    try {
+      sayToast('Mengirim email test...');
+      const data = await ownerApi('test_smtp_email', { to_email: to });
+      sayToast(data.message);
     } catch (err) {
       sayToast(err.message, true);
     }

@@ -7,12 +7,14 @@ date_default_timezone_set('Asia/Jakarta');
 require_once __DIR__ . '/app/Env.php';
 require_once __DIR__ . '/app/MasterDatabase.php';
 require_once __DIR__ . '/app/Database.php';
+require_once __DIR__ . '/app/Mailer.php';
 require_once __DIR__ . '/app/TenantManager.php';
 require_once __DIR__ . '/app/Auth.php';
 
 use App\Auth;
 use App\Database;
 use App\Env;
+use App\Mailer;
 use App\MasterDatabase;
 use App\TenantManager;
 
@@ -200,6 +202,7 @@ try {
             $driver = strtoupper(Env::get('DB_CONNECTION', 'sqlite'));
             $auditLogs = $master->query('SELECT * FROM owner_audit_logs ORDER BY id DESC LIMIT 120')->fetchAll();
             $cronSecret = MasterDatabase::getSetting('CRON_SECRET', '');
+            $smtpCfg = Mailer::getConfig();
 
             respondOwnerJson([
                 'ok' => true,
@@ -217,6 +220,16 @@ try {
                 'tenants' => $tenants,
                 'audit_logs' => $auditLogs,
                 'platform' => MasterDatabase::getPlatformProfile(),
+                'smtp' => [
+                    'configured' => $smtpCfg['configured'],
+                    'host' => $smtpCfg['host'],
+                    'port' => $smtpCfg['port'],
+                    'encryption' => $smtpCfg['encryption'],
+                    'user' => $smtpCfg['user'],
+                    'has_password' => $smtpCfg['pass'] !== '',
+                    'from_email' => $smtpCfg['from_email'],
+                    'from_name' => $smtpCfg['from_name'],
+                ],
                 'owner' => Auth::ownerProfile(),
                 'using_default_password' => MasterDatabase::getSetting('OWNER_USING_DEFAULT_PW', '1') === '1',
                 'db_driver' => $driver,
@@ -472,6 +485,54 @@ try {
                 'ok' => true,
                 'message' => 'Pengaturan platform disimpan.',
                 'platform' => MasterDatabase::getPlatformProfile(),
+            ]);
+        }
+
+        case 'save_smtp_settings': {
+            $host = trim((string) ($input['smtp_host'] ?? ''));
+            $port = max(1, (int) ($input['smtp_port'] ?? 465));
+            $enc = strtolower(trim((string) ($input['smtp_encryption'] ?? 'ssl')));
+            if (!in_array($enc, ['ssl', 'tls', 'none'], true)) {
+                $enc = 'ssl';
+            }
+            $user = trim((string) ($input['smtp_user'] ?? ''));
+            $pass = (string) ($input['smtp_pass'] ?? '');
+            $fromEmail = trim((string) ($input['smtp_from_email'] ?? '')) ?: $user;
+            $fromName = trim((string) ($input['smtp_from_name'] ?? ''));
+
+            MasterDatabase::setSetting('SMTP_HOST', $host);
+            MasterDatabase::setSetting('SMTP_PORT', (string) $port);
+            MasterDatabase::setSetting('SMTP_ENCRYPTION', $enc);
+            MasterDatabase::setSetting('SMTP_USER', $user);
+            if ($pass !== '') {
+                MasterDatabase::setSetting('SMTP_PASS', $pass);
+            }
+            MasterDatabase::setSetting('SMTP_FROM_EMAIL', $fromEmail);
+            MasterDatabase::setSetting('SMTP_FROM_NAME', $fromName);
+
+            MasterDatabase::logAudit((string) (Auth::ownerProfile()['email'] ?? 'Owner'), 'save_smtp_settings', 'platform', $host, "User: {$user}");
+
+            respondOwnerJson([
+                'ok' => true,
+                'message' => 'Konfigurasi SMTP Email disimpan.',
+            ]);
+        }
+
+        case 'test_smtp_email': {
+            $to = trim((string) ($input['to_email'] ?? ''));
+            if (!filter_var($to, FILTER_VALIDATE_EMAIL)) {
+                throw new RuntimeException('Masukkan alamat email tujuan test yang valid.');
+            }
+            $plat = MasterDatabase::getPlatformProfile();
+            $platName = $plat['platform_name'] ?: 'Branchly';
+            Mailer::send(
+                $to,
+                "[{$platName}] Test Konfigurasi SMTP Berhasil",
+                "<div style=\"font-family:Arial,sans-serif;padding:20px;\"><h3>SMTP {$platName} Aktif!</h3><p>Email ini membuktikan bahwa pengaturan SMTP Anda sudah berhasil mengirim email untuk fitur Lupa Password.</p></div>"
+            );
+            respondOwnerJson([
+                'ok' => true,
+                'message' => "Email test berhasil dikirim ke {$to}! Cek Inbox / Spam.",
             ]);
         }
 

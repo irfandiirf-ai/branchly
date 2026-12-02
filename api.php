@@ -7,6 +7,7 @@ date_default_timezone_set('Asia/Jakarta');
 require_once __DIR__ . '/app/Env.php';
 require_once __DIR__ . '/app/MasterDatabase.php';
 require_once __DIR__ . '/app/Database.php';
+require_once __DIR__ . '/app/Mailer.php';
 require_once __DIR__ . '/app/TenantManager.php';
 require_once __DIR__ . '/app/GeminiService.php';
 require_once __DIR__ . '/app/Auth.php';
