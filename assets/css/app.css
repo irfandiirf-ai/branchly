@@ -1,0 +1,1425 @@
+/* ============================================================================
+   PLAZA AUTO HUB — FERNLY CALM DESIGN SYSTEM & MOTION ARCHITECTURE
+   Dynamic color-mix(oklab/srgb), Floating [26px] Islands, Hero, Swirl & Hatch
+   ============================================================================ */
+
+.fy-root {
+  --fy-a: #1d7347;
+  --fy-950: color-mix(in srgb, var(--fy-a) 46%, #000);
+  --fy-800: color-mix(in srgb, var(--fy-a) 76%, #000);
+  --fy-700: var(--fy-a);
+  --fy-600: color-mix(in oklab, var(--fy-a) 86%, #fff);
+  --fy-400: color-mix(in oklab, var(--fy-a) 60%, #fff);
+  --fy-100: color-mix(in oklab, var(--fy-a) 13%, #fff);
+
+  --background: #e9ebe9;
+  --muted: #f5f6f5;
+  --card: #fdfdfc;
+  --card-foreground: #131a15;
+  --foreground: #131a15;
+  --muted-foreground: #646d67;
+  --border: #e3e7e4;
+  --ring: var(--fy-600);
+
+  --fy-faint: #6c756f;
+  --fy-hatch: #8d9a92;
+  --fy-text: var(--fy-800);
+  --fy-mark: var(--fy-700);
+  --fy-strong: var(--fy-950);
+  --fy-line: var(--fy-950);
+  --fy-soft: var(--fy-100);
+  --fy-mark-bg: color-mix(in oklab, var(--fy-a) 22%, #fff);
+
+  --fy-amber: #b06d0a;
+  --fy-amber-bg: #fdf3e2;
+  --fy-rose: #c23b3b;
+  --fy-rose-bg: #fdeceb;
+
+  --fy-shadow: 0 1px 2px rgb(19 26 21 / 0.04), 0 8px 24px -12px rgb(19 26 21 / 0.10);
+  --fy-pop: 0 0 0 1px var(--border), 0 24px 60px -20px rgb(19 26 21 / 0.35);
+  --fy-deep: color-mix(in srgb, var(--fy-950) 55%, #000);
+  --fy-swirl: color-mix(in srgb, var(--fy-400) 22%, transparent);
+
+  --e-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --e-p4: cubic-bezier(0.16, 1, 0.3, 1);
+  --e-inout: cubic-bezier(0.65, 0, 0.35, 1);
+
+  font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--foreground);
+  background: var(--background);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  color-scheme: light;
+  min-height: 100dvh;
+  transition: background-color 0.3s var(--e-out), color 0.3s var(--e-out);
+}
+
+.fy-root.fy-dark {
+  --background: #0a0e0b;
+  --muted: #111712;
+  --card: #172019;
+  --card-foreground: #e7eee9;
+  --foreground: #e7eee9;
+  --muted-foreground: #9ba69f;
+  --border: #243029;
+  --fy-faint: #8d9891;
+  --fy-hatch: #5f6d65;
+  --fy-text: var(--fy-400);
+  --fy-mark: var(--fy-400);
+  --fy-strong: color-mix(in oklab, var(--fy-400) 38%, #eef4f0);
+  --fy-line: color-mix(in oklab, var(--fy-400) 60%, transparent);
+  --fy-soft: color-mix(in oklab, var(--fy-a) 24%, #172019);
+  --fy-mark-bg: color-mix(in oklab, var(--fy-a) 45%, transparent);
+
+  --fy-amber: #f0b45a;
+  --fy-amber-bg: rgb(240 180 90 / 0.12);
+  --fy-rose: #f39191;
+  --fy-rose-bg: rgb(243 145 145 / 0.12);
+
+  --fy-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 14px 30px -16px rgb(0 0 0 / 0.7);
+  --fy-pop: 0 0 0 1px var(--border), 0 24px 60px -20px rgb(0 0 0 / 0.8);
+  color-scheme: dark;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  background: #e9ebe9;
+}
+
+html.fy-dark-html body {
+  background: #0a0e0b;
+}
+
+/* ============================================================================
+   KEYFRAMES (FERNLY MOTION SYSTEM)
+   ============================================================================ */
+@keyframes fyLetterRise {
+  from { transform: translateY(115%); }
+  to { transform: translateY(0%); }
+}
+
+@keyframes fyCardEnter {
+  from {
+    opacity: 0;
+    transform: translateY(28px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes fyRowEnter {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes fyBarRise {
+  from { transform: translateY(102%); }
+  to { transform: translateY(0%); }
+}
+
+@keyframes fyPopIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes fyPulseLive {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(0.6); opacity: 0.45; }
+}
+
+@keyframes fyShimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+/* ============================================================================
+   FOCUS, SCROLLBARS & FERNLY SURFACE TEXTURES
+   ============================================================================ */
+.fy-focus:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--card), 0 0 0 5px var(--fy-600);
+}
+.fy-focus-in:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--fy-600);
+}
+
+.fy-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--fy-hatch) 55%, transparent) transparent;
+}
+.fy-noscroll {
+  scrollbar-width: none;
+}
+.fy-noscroll::-webkit-scrollbar {
+  display: none;
+}
+
+.fy-primary {
+  color: #f2f8f4;
+  background: linear-gradient(180deg, var(--fy-700), var(--fy-950));
+  border: none;
+}
+.fy-primary:hover:not(:disabled) {
+  background: linear-gradient(180deg, var(--fy-600), var(--fy-800));
+}
+
+.fy-ghost {
+  color: var(--foreground);
+  background: var(--card);
+  border: none;
+  box-shadow: inset 0 0 0 1.5px var(--fy-line);
+}
+.fy-ghost:hover:not(:disabled) {
+  background: var(--fy-soft);
+}
+
+.fy-chip {
+  background: transparent;
+  color: var(--foreground);
+  border: none;
+  box-shadow: inset 0 0 0 1.5px var(--fy-line);
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.2s ease, transform 0.2s var(--e-out);
+}
+.fy-chip:hover:not(:disabled) {
+  background: var(--fy-soft);
+}
+
+.fy-btn-pill {
+  height: 46px;
+  padding: 0 22px;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 14.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  cursor: pointer;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: background 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+  will-change: transform;
+}
+.fy-btn-pill:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.fy-btn-sm {
+  height: 34px;
+  padding: 0 13px;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  border: none;
+  white-space: nowrap;
+  transition: background-color 0.18s ease, color 0.18s ease, transform 0.18s var(--e-out);
+}
+.fy-btn-sm:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.fy-hero {
+  position: relative;
+  color: #f1f8f3 !important;
+  background: linear-gradient(135deg, var(--fy-800) 0%, var(--fy-950) 100%) !important;
+  box-shadow: 0 14px 30px -16px color-mix(in srgb, var(--fy-950) 70%, transparent) !important;
+}
+.fy-hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(90% 80% at 100% 100%, color-mix(in srgb, var(--fy-400) 28%, transparent), transparent 60%);
+}
+
+.fy-swirl {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  color: #eef6f1;
+  background: var(--fy-deep);
+}
+.fy-swirl::before {
+  content: "";
+  position: absolute;
+  inset: -40%;
+  z-index: -1;
+  background:
+    repeating-radial-gradient(circle at 78% 70%, transparent 0 14px, var(--fy-swirl) 15px 16px),
+    radial-gradient(70% 60% at 85% 85%, var(--fy-700), transparent 70%),
+    radial-gradient(60% 50% at 10% 0%, var(--fy-950), transparent 70%);
+}
+
+.fy-hatch {
+  background: repeating-linear-gradient(-45deg, var(--fy-hatch) 0 2.4px, transparent 2.4px 8px);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--fy-hatch) 35%, transparent);
+}
+.fy-sw-hatch {
+  background: repeating-linear-gradient(-45deg, var(--fy-hatch) 0 2px, transparent 2px 5px);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fy-hatch) 40%, transparent);
+}
+.fy-stem::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  width: 1px;
+  height: 10px;
+  transform: translateX(-50%);
+  background: var(--fy-hatch);
+}
+
+.fy-root mark {
+  background: var(--fy-mark-bg);
+  color: inherit;
+  border-radius: 4px;
+  padding: 0 2px;
+}
+
+/* ============================================================================
+   FLOATING ISLAND SHELL LAYOUT
+   ============================================================================ */
+.fy-shell {
+  max-width: 102rem;
+  margin: 0 auto;
+  display: flex;
+  gap: 14px;
+  padding: 10px;
+  min-height: 100dvh;
+}
+
+@media (min-width: 640px) {
+  .fy-shell { padding: 14px; }
+}
+
+@media (min-width: 1024px) {
+  .fy-shell {
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+}
+
+/* Sidebar Floating Island */
+.fy-sidebar {
+  display: none;
+  width: 248px;
+  flex: none;
+  flex-direction: column;
+  border-radius: 26px;
+  background: var(--muted);
+  padding: 22px 0 18px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+@media (min-width: 1024px) {
+  .fy-sidebar { display: flex; }
+}
+@media (min-width: 1280px) {
+  .fy-sidebar { width: 260px; }
+}
+
+.fy-logo-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 24px;
+}
+
+.fy-nav-wrap {
+  position: relative;
+  margin-top: 28px;
+}
+
+.fy-rail-indicator {
+  pointer-events: none;
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  width: 5px;
+  height: 38px;
+  border-radius: 0 6px 6px 0;
+  background: var(--fy-700);
+  transition: transform 0.48s var(--e-inout), opacity 0.3s ease;
+}
+
+.fy-nav-group-label {
+  padding: 0 26px 10px;
+  margin: 0;
+  font-size: 11.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--fy-faint);
+}
+
+.fy-nav-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.fy-nav-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 10px 26px;
+  font-family: inherit;
+  font-size: 15.5px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  text-align: left;
+  cursor: pointer;
+  transition: color 0.2s ease;
+}
+.fy-nav-btn:hover {
+  color: var(--foreground);
+}
+.fy-nav-btn.active {
+  color: var(--foreground);
+  font-weight: 600;
+}
+.fy-nav-btn.active svg {
+  color: var(--fy-mark);
+}
+
+.fy-nav-count {
+  margin-left: auto;
+  border-radius: 6px;
+  background: var(--fy-950);
+  color: #f0f7f2;
+  padding: 2px 7px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* Main Right Column (Header + Board) */
+.fy-main-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+@media (min-width: 640px) {
+  .fy-main-col { gap: 14px; }
+}
+@media (min-width: 1024px) {
+  .fy-main-col { min-height: 0; }
+}
+
+/* Floating Pill Topbar */
+.fy-topbar {
+  position: relative;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-radius: 22px;
+  background: var(--muted);
+  padding: 10px 12px;
+}
+@media (min-width: 640px) {
+  .fy-topbar {
+    gap: 12px;
+    border-radius: 26px;
+    padding: 12px 16px;
+  }
+}
+
+.fy-search-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  max-width: 400px;
+}
+.fy-search-wrap svg {
+  position: absolute;
+  left: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: var(--foreground);
+}
+.fy-search-input {
+  width: 100%;
+  height: 46px;
+  border-radius: 999px;
+  border: none;
+  background: var(--card);
+  padding: 0 18px 0 46px;
+  font-family: inherit;
+  font-size: 14.5px;
+  color: var(--foreground);
+  outline: none;
+  transition: box-shadow 0.2s ease;
+}
+.fy-search-input::placeholder {
+  color: var(--fy-faint);
+}
+.fy-search-input:focus-visible {
+  box-shadow: 0 0 0 3px var(--muted), 0 0 0 5px var(--fy-600);
+}
+
+.fy-circle-btn {
+  appearance: none;
+  border: none;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: var(--card);
+  color: var(--foreground);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  position: relative;
+  flex: none;
+  transition: transform 0.22s var(--e-out), background-color 0.2s ease;
+}
+.fy-circle-btn:hover {
+  transform: translateY(-2px);
+}
+
+/* Floating Main Board */
+.fy-board {
+  flex: 1;
+  min-width: 0;
+  border-radius: 22px;
+  background: var(--muted);
+  padding: 22px 12px 112px;
+}
+@media (min-width: 640px) {
+  .fy-board {
+    border-radius: 26px;
+    padding: 24px 22px 112px;
+  }
+}
+@media (min-width: 1024px) {
+  .fy-board {
+    min-height: 0;
+    overflow-y: auto;
+    padding-bottom: 24px;
+  }
+}
+
+/* ============================================================================
+   VIEW HEADER, RISE TITLE & SEGMENTED PILLS
+   ============================================================================ */
+.fy-view-pane {
+  display: none;
+}
+.fy-view-pane.active {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.fy-view-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px 24px;
+  margin-bottom: 22px;
+}
+
+.fy-rise-h1 {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+}
+@media (min-width: 640px) {
+  .fy-rise-h1 { font-size: 34px; }
+}
+@media (min-width: 1280px) {
+  .fy-rise-h1 { font-size: 38px; }
+}
+
+.fy-word-mask {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: top;
+  padding-bottom: 0.08em;
+  margin-bottom: -0.08em;
+}
+
+.fy-char {
+  display: inline-block;
+  animation: fyLetterRise 0.82s var(--e-p4) backwards;
+  animation-delay: calc(40ms + var(--ci, 0) * 22ms);
+}
+
+.fy-view-sub {
+  margin: 6px 0 0;
+  color: var(--muted-foreground);
+  font-size: 15px;
+}
+
+.fy-seg-group {
+  display: inline-flex;
+  max-width: 100%;
+  gap: 2px;
+  overflow-x: auto;
+  border-radius: 999px;
+  background: var(--card);
+  padding: 5px;
+  box-shadow: var(--fy-shadow);
+}
+
+.fy-seg-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  height: 38px;
+  padding: 0 17px;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.2s ease, background 0.25s var(--e-out);
+}
+.fy-seg-btn:hover {
+  color: var(--foreground);
+}
+.fy-seg-btn.active {
+  color: #f2f8f4;
+  background: linear-gradient(180deg, var(--fy-700), var(--fy-950));
+}
+
+/* ============================================================================
+   CARDS & DASHBOARD 12-COL BENTO GRID (.fy-grid)
+   ============================================================================ */
+.fy-card {
+  position: relative;
+  min-width: 0;
+  border-radius: 20px;
+  background: var(--card);
+  padding: 18px;
+  box-shadow: var(--fy-shadow);
+  animation: fyCardEnter 0.72s var(--e-out) backwards;
+  animation-delay: calc(var(--stagger, 0) * 65ms);
+  transition: transform 0.4s var(--e-out), background-color 0.25s ease;
+}
+@media (min-width: 640px) {
+  .fy-card { padding: 20px; }
+}
+.fy-card.fy-lift:hover {
+  transform: translateY(-4px);
+}
+
+.fy-card-h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.fy-grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-areas:
+    "s1 s2"
+    "s3 s4"
+    "an an"
+    "re re"
+    "pr pr"
+    "tm tm"
+    "pg pg"
+    "tr tr";
+}
+.fy-side {
+  display: contents;
+}
+@media (min-width: 768px) {
+  .fy-grid {
+    gap: 16px;
+    grid-template-areas:
+      "s1 s2"
+      "s3 s4"
+      "an an"
+      "re pr"
+      "tm tm"
+      "pg tr";
+  }
+}
+@media (min-width: 1280px) {
+  .fy-grid {
+    flex: 1;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    grid-template-areas:
+      "s1 s1 s1 s2 s2 s2 s3 s3 s3 s4 s4 s4"
+      "an an an an an an re re re sd sd sd"
+      "tm tm tm tm tm pg pg pg pg sd sd sd";
+  }
+  .fy-side {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    grid-area: sd;
+    min-width: 0;
+  }
+  .fy-side > .fy-grow {
+    flex: 1;
+  }
+}
+
+/* Stat Card Arrow Button */
+.fy-stat-arrow {
+  appearance: none;
+  border: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex: none;
+  background: transparent;
+  color: inherit;
+  box-shadow: inset 0 0 0 1.5px currentColor;
+  transition: transform 0.32s var(--e-out), background-color 0.25s ease, color 0.25s ease;
+}
+.fy-stat-arrow:hover {
+  transform: rotate(45deg);
+  background: var(--foreground);
+  color: var(--card);
+}
+.fy-hero .fy-stat-arrow {
+  background: #f1f8f3;
+  color: var(--fy-950);
+  box-shadow: none;
+}
+.fy-hero .fy-stat-arrow:hover {
+  background: var(--fy-400);
+  color: var(--fy-950);
+}
+
+/* Geometric Project / Branch Picos */
+.fy-pico {
+  position: relative;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+}
+.fy-pico-0 { border-radius: 5px; background: repeating-linear-gradient(-60deg, transparent 0 4px, #3b5bdb 4px 7px, transparent 7px 9px); }
+.fy-pico-1 { border-radius: 50%; background: conic-gradient(#1f9e8f 0 33%, #0b5f6b 0 66%, #6bd1c2 0); }
+.fy-pico-2 { background: linear-gradient(#f08c3c, #f08c3c) 50% 0 / 6px 11px no-repeat, linear-gradient(#4ab6e8, #4ab6e8) 50% 100% / 6px 11px no-repeat, linear-gradient(#e64980, #e64980) 0 50% / 11px 6px no-repeat, linear-gradient(#40c057, #40c057) 100% 50% / 11px 6px no-repeat; }
+.fy-pico-3 { border-radius: 50%; background: conic-gradient(from 200deg, #f59f00 0 50%, #fd7e14 0 75%, transparent 0); }
+.fy-pico-4 { background: radial-gradient(circle at 50% 30%, #e8590c 0 6px, transparent 6.5px), radial-gradient(circle at 28% 70%, #6741d9 0 6px, transparent 6.5px), radial-gradient(circle at 72% 70%, #364fc7 0 6px, transparent 6.5px); }
+.fy-pico-5 { border-radius: 50%; background: radial-gradient(circle, var(--fy-400) 0 6px, transparent 6.5px), var(--fy-soft); }
+
+/* Pastel Avatar */
+.fy-avatar {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: rgb(19 26 21 / 0.82);
+  flex: none;
+}
+
+/* ============================================================================
+   KANBAN BOARD (.fy-kanban) & TAG BADGES
+   ============================================================================ */
+.fy-kanban {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(4, 85%);
+  align-items: start;
+  overflow-x: auto;
+  padding-bottom: 8px;
+  scroll-snap-type: x mandatory;
+}
+.fy-kanban > * {
+  scroll-snap-align: start;
+}
+@media (min-width: 900px) {
+  .fy-kanban {
+    gap: 16px;
+    grid-template-columns: repeat(4, minmax(230px, 1fr));
+  }
+}
+
+.fy-kanban-col {
+  display: flex;
+  flex-direction: column;
+  min-height: 440px;
+  min-width: 0;
+  border-radius: 20px;
+  padding: 14px;
+  background: color-mix(in srgb, var(--card) 58%, transparent);
+  box-shadow: inset 0 0 0 1px var(--border);
+  transition: background-color 0.2s ease, box-shadow 0.2s ease;
+}
+.fy-kanban-col.drag-over {
+  background: var(--fy-soft);
+  box-shadow: inset 0 0 0 2px var(--fy-400);
+}
+
+.fy-task-card {
+  border-radius: 16px;
+  background: var(--card);
+  padding: 14px;
+  box-shadow: var(--fy-shadow);
+  cursor: grab;
+  transition: transform 0.25s var(--e-out), box-shadow 0.25s ease, opacity 0.2s ease;
+  animation: fyPopIn 0.4s var(--e-out) backwards;
+}
+.fy-task-card:hover {
+  transform: translateY(-2px);
+}
+.fy-task-card:active {
+  cursor: grabbing;
+}
+.fy-task-card.is-generating {
+  background: linear-gradient(90deg, var(--card) 0%, var(--fy-soft) 50%, var(--card) 100%);
+  background-size: 200% 100%;
+  animation: fyShimmer 1.8s linear infinite;
+}
+
+.fy-tag {
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 11.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.fy-tag-bmw { color: #2f55c9; background: #e8eefd; }
+.fy-tag-mini { color: #a5620a; background: #fdf3e2; }
+.fy-tag-dual { color: #7a4bc9; background: #f0e9fc; }
+.fy-tag-accent { color: var(--fy-text); background: var(--fy-soft); }
+
+.fy-dark .fy-tag-bmw { color: #9db3ff; background: rgb(157 179 255 / 0.14); }
+.fy-dark .fy-tag-mini { color: #f0b45a; background: rgb(240 180 90 / 0.14); }
+.fy-dark .fy-tag-dual { color: #c7a9ff; background: rgb(199 169 255 / 0.14); }
+
+/* ============================================================================
+   CLEAN DATA TABLES (INSIDE FERNLY CARDS)
+   ============================================================================ */
+.fy-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+.fy-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+.fy-table th {
+  padding: 13px 16px;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.055em;
+  color: var(--fy-faint);
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+.fy-table td {
+  padding: 15px 16px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+.fy-table tbody tr {
+  animation: fyRowEnter 0.42s var(--e-out) backwards;
+  animation-delay: calc(var(--ri, 0) * 35ms);
+  transition: background-color 0.15s ease;
+}
+.fy-table tbody tr:hover td {
+  background: color-mix(in srgb, var(--fy-soft) 45%, transparent);
+}
+.fy-table tbody tr.is-generating td {
+  background: linear-gradient(90deg, var(--card) 0%, var(--fy-soft) 50%, var(--card) 100%);
+  background-size: 200% 100%;
+  animation: fyShimmer 1.8s linear infinite;
+}
+
+/* ============================================================================
+   SETTINGS 2-COLUMN LAYOUT (.fy-set) & ACCENT SWATCHES
+   ============================================================================ */
+.fy-set {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+@media (min-width: 768px) {
+  .fy-set {
+    gap: 16px;
+    grid-template-columns: 230px minmax(0, 1fr);
+  }
+}
+@media (min-width: 1280px) {
+  .fy-set {
+    grid-template-columns: 260px minmax(0, 1fr);
+    max-width: 1080px;
+  }
+}
+
+.fy-input {
+  width: 100%;
+  height: 46px;
+  border-radius: 13px;
+  border: 1.5px solid var(--border);
+  background: var(--muted);
+  padding: 0 14px;
+  font-family: inherit;
+  font-size: 14.5px;
+  color: var(--foreground);
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.fy-input:focus {
+  border-color: var(--fy-600);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--fy-600) 20%, transparent);
+}
+
+.fy-textarea {
+  width: 100%;
+  border-radius: 13px;
+  border: 1.5px solid var(--border);
+  background: var(--muted);
+  padding: 12px 14px;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--foreground);
+  resize: vertical;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.fy-textarea:focus {
+  border-color: var(--fy-600);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--fy-600) 20%, transparent);
+}
+
+.fy-radio-pill {
+  appearance: none;
+  border: none;
+  height: 44px;
+  border-radius: 999px;
+  padding: 0 18px 0 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: inherit;
+  font-size: 14.5px;
+  font-weight: 600;
+  cursor: pointer;
+  background: var(--muted);
+  color: var(--muted-foreground);
+  box-shadow: inset 0 0 0 1.5px var(--border);
+  transition: all 0.25s var(--e-out);
+}
+.fy-radio-pill:hover {
+  color: var(--foreground);
+}
+.fy-radio-pill.active {
+  background: var(--fy-soft);
+  color: var(--foreground);
+  box-shadow: inset 0 0 0 2px var(--fy-600);
+}
+
+/* ============================================================================
+   DIALOGS, POPOVER TRAY, MOBILE DOCK & PILL TOAST
+   ============================================================================ */
+.fy-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: none;
+  place-items: center;
+  padding: 16px;
+  background: rgb(13 24 17 / 0.42);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+.fy-modal-backdrop.open {
+  display: grid;
+}
+
+.fy-dialog {
+  width: 100%;
+  max-width: 560px;
+  max-height: 92dvh;
+  display: flex;
+  flex-direction: column;
+  border-radius: 24px;
+  background: var(--card);
+  color: var(--foreground);
+  box-shadow: var(--fy-pop);
+  overflow: hidden;
+  animation: fyPopIn 0.34s var(--e-out);
+}
+.fy-dialog.fy-dialog-xl {
+  max-width: 1120px;
+}
+.fy-dialog.fy-dialog-sm {
+  max-width: 430px;
+}
+
+.fy-tray-popover {
+  position: fixed;
+  inset-inline: 12px;
+  top: 76px;
+  z-index: 50;
+  display: none;
+  border-radius: 20px;
+  background: var(--card);
+  padding: 16px;
+  box-shadow: var(--fy-pop);
+  animation: fyPopIn 0.28s var(--e-out);
+}
+.fy-tray-popover.open {
+  display: block;
+}
+@media (min-width: 640px) {
+  .fy-tray-popover {
+    position: absolute;
+    inset-inline: auto;
+    right: -6px;
+    top: calc(100% + 12px);
+    width: 370px;
+  }
+}
+
+/* Mobile Floating Pill TabBar */
+.fy-mobile-dock {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 12px;
+  z-index: 45;
+  display: flex;
+  justify-content: center;
+  padding: 0 16px env(safe-area-inset-bottom);
+}
+@media (min-width: 1024px) {
+  .fy-mobile-dock { display: none; }
+}
+.fy-mobile-dock-inner {
+  display: grid;
+  width: 100%;
+  max-width: 400px;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+  border-radius: 999px;
+  background: var(--card);
+  padding: 6px;
+  box-shadow: 0 0 0 1px var(--border), 0 18px 40px -14px rgb(19 26 21 / 0.35);
+}
+.fy-dock-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  height: 52px;
+  border-radius: 999px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+.fy-dock-btn.active {
+  color: #f2f8f4;
+  background: linear-gradient(180deg, var(--fy-700), var(--fy-950));
+}
+
+/* Fernly Centered Pill Toast */
+.fy-toast-wrap {
+  pointer-events: none;
+  position: fixed;
+  inset-inline: 0;
+  bottom: 82px;
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px;
+}
+@media (min-width: 1024px) {
+  .fy-toast-wrap { bottom: 24px; }
+}
+.fy-toast-pill {
+  pointer-events: auto;
+  border-radius: 999px;
+  background: var(--fy-950);
+  color: #f1f8f3;
+  padding: 12px 20px;
+  font-size: 14px;
+  font-weight: 600;
+  box-shadow: 0 16px 40px -14px rgb(13 58 35 / 0.6);
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  animation: fyPopIn 0.32s var(--e-out);
+}
+.fy-toast-pill.is-error {
+  background: #9f2525;
+}
+
+/* Bulk Floating Pill */
+.fy-bulk-pill {
+  position: fixed;
+  left: 50%;
+  bottom: 26px;
+  transform: translateX(-50%);
+  z-index: 55;
+  display: none;
+  align-items: center;
+  gap: 10px;
+  border-radius: 999px;
+  background: var(--fy-950);
+  color: #f2f8f4;
+  padding: 8px 16px;
+  box-shadow: var(--fy-pop);
+  animation: fyPopIn 0.28s var(--e-out);
+}
+.fy-bulk-pill.visible {
+  display: flex;
+}
+
+/* Studio Split Grid */
+.fy-studio-grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 880px) {
+  .fy-studio-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ============================================================================
+   ADMIN HUB: MEDIA UPLOADERS, ENTITY LOGOS, SOCIAL CHIPS & USER CARDS
+   ============================================================================ */
+.fy-media-box {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--muted);
+  border: 1.5px dashed var(--border);
+}
+
+.fy-logo-thumb {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  background: var(--card);
+  box-shadow: inset 0 0 0 1px var(--border);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  flex: none;
+  font-weight: 800;
+  font-size: 15px;
+  color: var(--fy-text);
+}
+.fy-logo-thumb img,
+.fy-user-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.fy-user-photo {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  overflow: hidden;
+  flex: none;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: 16px;
+  color: rgb(19 26 21 / 0.82);
+  box-shadow: 0 0 0 2px var(--card), 0 0 0 3.5px var(--border);
+}
+
+.fy-social-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.fy-social-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--muted);
+  color: var(--foreground);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  box-shadow: inset 0 0 0 1px var(--border);
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+.fy-social-pill:hover {
+  background: var(--fy-soft);
+  color: var(--fy-text);
+}
+
+.fy-role-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3.5px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.fy-role-super { background: var(--fy-soft); color: var(--fy-text); box-shadow: inset 0 0 0 1.5px var(--fy-600); }
+.fy-role-manager { background: #e8eefd; color: #2f55c9; }
+.fy-role-creator { background: var(--fy-amber-bg); color: var(--fy-amber); }
+.fy-role-viewer { background: var(--muted); color: var(--muted-foreground); box-shadow: inset 0 0 0 1px var(--border); }
+.fy-dark .fy-role-manager { background: rgb(157 179 255 / 0.14); color: #9db3ff; }
+
+.fy-entity-grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+}
+
+/* ============================================================================
+   CONTENT PILLAR, FUNNEL BADGES & INSIGHTS ANALYTICS CHARTS
+   ============================================================================ */
+.fy-meta-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2.5px 8.5px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: var(--muted);
+  color: var(--muted-foreground);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+.fy-funnel-tofu { background: #e8eefd; color: #2f55c9; box-shadow: none; }
+.fy-funnel-mofu { background: var(--fy-amber-bg); color: var(--fy-amber); box-shadow: none; }
+.fy-funnel-bofu { background: var(--fy-soft); color: var(--fy-text); box-shadow: inset 0 0 0 1px var(--fy-600); }
+.fy-funnel-ret { background: #f0e9fc; color: #7a4bc9; box-shadow: none; }
+.fy-dark .fy-funnel-tofu { background: rgb(157 179 255 / 0.14); color: #9db3ff; }
+.fy-dark .fy-funnel-ret { background: rgb(199 169 255 / 0.14); color: #c7a9ff; }
+
+.fy-plat-ig {
+  background: linear-gradient(135deg, rgb(225 48 108 / 0.14), rgb(247 119 55 / 0.14));
+  color: #c13584;
+}
+.fy-dark .fy-plat-ig { color: #f783ac; }
+
+.fy-plat-tt {
+  background: rgb(15 23 42 / 0.08);
+  color: var(--foreground);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.fy-dark .fy-plat-tt {
+  background: rgb(45 212 191 / 0.14);
+  color: #5eead4;
+}
+
+.fy-insights-kpis {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-bottom: 16px;
+}
+@media (min-width: 1024px) {
+  .fy-insights-kpis {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.fy-insights-charts {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+  margin-bottom: 18px;
+}
+@media (min-width: 1120px) {
+  .fy-insights-charts {
+    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  }
+}
+
+.fy-donut-ring {
+  width: 148px;
+  height: 148px;
+  border-radius: 50%;
+  flex: none;
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.fy-donut-hole {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  background: var(--card);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.fy-hbar-track {
+  height: 9px;
+  border-radius: 999px;
+  background: var(--muted);
+  overflow: hidden;
+}
+.fy-hbar-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.65s var(--e-out);
+}
+
+/* ============================================================================
+   V8: ASSET BANK CARDS, BRIEF-LINK PILLS, CONVERSION FUNNEL & AUTO-POST
+   ============================================================================ */
+.fy-brief-link {
+  appearance: none;
+  border: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  background: var(--fy-soft);
+  color: var(--fy-text);
+  box-shadow: inset 0 0 0 1px var(--fy-400);
+  transition: background 0.18s ease, transform 0.18s ease;
+}
+.fy-brief-link:hover {
+  background: var(--fy-700);
+  color: #ffffff;
+  transform: translateY(-1px);
+}
+
+.fy-asset-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  padding: 15px;
+  border-radius: 22px;
+  background: var(--card);
+  box-shadow: var(--fy-shadow);
+  transition: transform 0.25s var(--e-out), box-shadow 0.25s ease;
+}
+.fy-asset-card.is-selected {
+  box-shadow: 0 0 0 2.5px var(--fy-600), var(--fy-shadow);
+}
+.fy-asset-thumb {
+  position: relative;
+  height: 178px;
+  border-radius: 15px;
+  background: var(--muted);
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+.fy-asset-thumb img,
+.fy-asset-thumb video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.fy-conv-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+}
+.fy-conv-step {
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: var(--muted);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fy-root *, .fy-root *::before, .fy-root *::after {
+    transition-duration: 0.01ms !important;
+    animation: none !important;
+  }
+}

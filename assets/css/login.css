@@ -1,0 +1,618 @@
+/* ============================================================================
+   PRO SIGN-IN ANIMATION PORTAL (floo-signin)
+   Orbital SVG Rings • Wave Pulse • Pointer Parallax • Sweep Primary Button
+   ============================================================================ */
+
+@keyframes floo-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+@keyframes floo-orbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes floo-wave {
+  0% {
+    transform: scale(1);
+    opacity: 0;
+  }
+  10% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(3.3);
+    opacity: 0;
+  }
+}
+
+@keyframes floo-in-a {
+  from {
+    transform: rotate(-140deg) scale(0.6);
+    opacity: 0;
+  }
+}
+
+@keyframes floo-in-b {
+  from {
+    transform: rotate(140deg) scale(0.6);
+    opacity: 0;
+  }
+}
+
+@keyframes floo-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+@keyframes floo-sweep {
+  0%, 60% {
+    left: -50%;
+  }
+  100% {
+    left: 130%;
+  }
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  background: #fafafa;
+  color: #0b0b0f;
+  -webkit-font-smoothing: antialiased;
+}
+
+.floo-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.floo-signin {
+  --tx: 0px;
+  --ty: 0px;
+  position: relative;
+  min-height: 100dvh;
+  width: 100%;
+  overflow: hidden;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  background: radial-gradient(circle at 50% 48%, #ffffff 0%, #f5f7fb 58%, #eef1f8 100%);
+  isolation: isolate;
+}
+
+/* Soft Portal Glow */
+.floo-signin .glow {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(760px, 92vw);
+  height: min(760px, 92vw);
+  transform: translate3d(calc(-50% + var(--tx) * 0.6), calc(-50% + var(--ty) * 0.6), 0);
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(2, 238, 255, 0.16) 0%,
+    rgba(127, 160, 255, 0.14) 36%,
+    rgba(75, 100, 191, 0.05) 62%,
+    transparent 74%
+  );
+  filter: blur(28px);
+  z-index: 0;
+  pointer-events: none;
+  transition: opacity 0.45s ease, filter 0.45s ease, transform 0.2s ease-out;
+  opacity: 0.85;
+}
+
+.floo-signin.is-hovering .glow {
+  opacity: 1;
+  filter: blur(20px) saturate(1.28);
+}
+
+/* Concentric Animated Portal Rings */
+.floo-signin .rings {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(1480px, 190vmax);
+  height: min(1480px, 190vmax);
+  transform: translate3d(calc(-50% + var(--tx)), calc(-50% + var(--ty)), 0);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.floo-signin .rings circle {
+  fill: none;
+  transform-origin: 1000px 1000px;
+}
+
+.floo-signin .rings .base {
+  stroke: rgba(15, 23, 42, 0.065);
+  stroke-width: 1.35;
+  animation: floo-in-a 1.25s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+.floo-signin .rings .arc {
+  stroke: url(#floo-arc-gradient);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  opacity: 0.82;
+  filter: drop-shadow(0 0 8px rgba(2, 238, 255, 0.35));
+  animation:
+    floo-in-a 1.4s cubic-bezier(0.16, 1, 0.3, 1) backwards,
+    floo-orbit var(--duration, 48s) linear infinite;
+  transition: stroke-width 0.35s ease, opacity 0.35s ease;
+}
+
+.floo-signin .rings .arc.reverse {
+  animation:
+    floo-in-b 1.4s cubic-bezier(0.16, 1, 0.3, 1) backwards,
+    floo-orbit var(--duration, 48s) linear infinite reverse;
+}
+
+.floo-signin.is-hovering .rings .arc {
+  stroke-width: 3.6;
+  opacity: 1;
+}
+
+.floo-signin .rings .wave {
+  stroke: rgba(127, 160, 255, 0.28);
+  stroke-width: 1.8;
+  animation: floo-wave 7.6s cubic-bezier(0.18, 0.62, 0.35, 1) infinite;
+}
+
+.floo-signin .rings .wave-b {
+  stroke: rgba(2, 238, 255, 0.24);
+  animation-delay: -3.8s;
+}
+
+/* Top Bar */
+.floo-signin .top {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 24px clamp(20px, 4vw, 44px);
+}
+
+.floo-brand-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  color: #0b0b0f;
+  font-weight: 700;
+  font-size: 17px;
+  letter-spacing: -0.025em;
+}
+
+.floo-brand-pill img {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  object-fit: cover;
+}
+
+.floo-signin .join {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  color: #525866;
+}
+
+.floo-signin .join a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #0b0b0f;
+  font-weight: 600;
+  text-decoration: none;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.78);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06), inset 0 0 0 1px rgba(15, 23, 42, 0.09);
+  transition: transform 0.2s ease, background 0.2s ease;
+}
+
+.floo-signin .join a:hover {
+  background: #ffffff;
+  transform: translateY(-1px);
+}
+
+.floo-signin .join svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* Center Sign-In Column */
+.floo-signin .col {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 410px;
+  margin: auto;
+  padding: 28px 28px 26px;
+  border-radius: 28px;
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  box-shadow:
+    0 24px 60px -18px rgba(15, 23, 42, 0.12),
+    0 2px 6px rgba(15, 23, 42, 0.04),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.9),
+    0 0 0 1px rgba(15, 23, 42, 0.06);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.floo-signin .mark {
+  width: 48px;
+  height: 48px;
+  margin: 0 auto 16px;
+  display: block;
+  border-radius: 13px;
+  box-shadow: 0 10px 24px -6px rgba(11, 11, 15, 0.34);
+}
+
+.floo-signin h1 {
+  margin: 0;
+  text-align: center;
+  font-size: 27px;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1.18;
+  color: #0b0b0f;
+}
+
+.floo-signin .sub {
+  margin: 6px 0 22px;
+  text-align: center;
+  font-size: 14px;
+  color: #5e6472;
+}
+
+/* Staggered Rise Entrance */
+.floo-signin .rise {
+  animation: floo-rise 0.65s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+.floo-signin .rise:nth-child(1) { animation-delay: 0.04s; }
+.floo-signin .rise:nth-child(2) { animation-delay: 0.09s; }
+.floo-signin .rise:nth-child(3) { animation-delay: 0.14s; }
+.floo-signin .rise:nth-child(4) { animation-delay: 0.19s; }
+.floo-signin .rise:nth-child(5) { animation-delay: 0.24s; }
+.floo-signin .rise:nth-child(6) { animation-delay: 0.29s; }
+.floo-signin .rise:nth-child(7) { animation-delay: 0.34s; }
+.floo-signin .rise:nth-child(8) { animation-delay: 0.39s; }
+.floo-signin .rise:nth-child(9) { animation-delay: 0.44s; }
+.floo-signin .rise:nth-child(10) { animation-delay: 0.49s; }
+
+/* Input Fields */
+.floo-signin .field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 48px;
+  padding: 0 14px;
+  margin-bottom: 11px;
+  border-radius: 14px;
+  background: rgba(248, 250, 252, 0.92);
+  box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.1);
+  transition: box-shadow 0.2s ease, background 0.2s ease;
+  cursor: text;
+}
+
+.floo-signin .field:hover {
+  background: #ffffff;
+  box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.18);
+}
+
+.floo-signin .field.field-active,
+.floo-signin .field:focus-within {
+  background: #ffffff;
+  box-shadow:
+    inset 0 0 0 1.5px #4b64bf,
+    0 0 0 4px rgba(127, 160, 255, 0.18);
+}
+
+.floo-signin .field .ic {
+  width: 19px;
+  height: 19px;
+  color: #687082;
+  flex: none;
+  transition: color 0.2s ease;
+}
+
+.floo-signin .field:focus-within .ic {
+  color: #2b449e;
+}
+
+.floo-signin .field input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  color: #0b0b0f;
+}
+
+.floo-signin .field input::placeholder {
+  color: #8b93a4;
+}
+
+.floo-signin .eye-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  padding: 4px;
+  border-radius: 8px;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  color: #687082;
+}
+.floo-signin .eye-btn:hover {
+  color: #0b0b0f;
+  background: rgba(15, 23, 42, 0.05);
+}
+
+.floo-signin .forgot-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 2px 2px 14px;
+  font-size: 12.5px;
+}
+
+.floo-signin .forgot {
+  color: #4b64bf;
+  text-decoration: none;
+  font-weight: 600;
+}
+.floo-signin .forgot:hover {
+  text-decoration: underline;
+}
+
+/* Error / Status Alert */
+.floo-alert {
+  padding: 10px 13px;
+  margin-bottom: 12px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 600;
+  display: none;
+}
+.floo-alert.is-error {
+  display: block;
+  background: #fef2f2;
+  color: #b91c1c;
+  box-shadow: inset 0 0 0 1px rgba(185, 28, 28, 0.18);
+}
+.floo-alert.is-ok {
+  display: block;
+  background: #ecfdf5;
+  color: #047857;
+  box-shadow: inset 0 0 0 1px rgba(4, 120, 87, 0.2);
+}
+
+/* Primary Button with Sweep Light Sheen */
+.floo-signin .primary {
+  position: relative;
+  overflow: hidden;
+  appearance: none;
+  border: none;
+  height: 48px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #0b0b0f 0%, #1d2438 100%);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 14.5px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  box-shadow: 0 12px 26px -8px rgba(11, 11, 15, 0.45);
+  transition: transform 0.22s ease, box-shadow 0.22s ease;
+}
+
+.floo-signin .primary::after {
+  content: "";
+  position: absolute;
+  top: -20%;
+  left: -50%;
+  width: 36%;
+  height: 140%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.28),
+    transparent
+  );
+  transform: skewX(-22deg);
+  animation: floo-sweep 4.6s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.floo-signin .primary:hover {
+  transform: translateY(-1.5px);
+  box-shadow: 0 16px 32px -8px rgba(75, 100, 191, 0.45);
+}
+
+.floo-signin .primary:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.floo-signin .primary svg {
+  width: 18px;
+  height: 18px;
+  transition: transform 0.22s ease;
+}
+.floo-signin .primary:hover svg {
+  transform: translateX(3px);
+}
+
+/* Divider */
+.floo-signin .or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 16px 0;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #8b93a4;
+}
+.floo-signin .or i {
+  flex: 1;
+  height: 1px;
+  background: rgba(15, 23, 42, 0.09);
+}
+
+/* Social Sign-In Buttons */
+.floo-soc-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+}
+
+.floo-signin .soc {
+  appearance: none;
+  border: none;
+  height: 44px;
+  padding: 0 12px;
+  border-radius: 13px;
+  background: #ffffff;
+  color: #18181b;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05), inset 0 0 0 1px rgba(15, 23, 42, 0.1);
+  transition: background 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
+}
+.floo-signin .soc:hover {
+  background: #f8fafc;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.07), inset 0 0 0 1px rgba(15, 23, 42, 0.15);
+}
+.floo-signin .soc svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+/* Quick Demo Role Pills */
+.floo-demo-box {
+  margin-top: 16px;
+  padding: 11px 12px;
+  border-radius: 14px;
+  background: rgba(241, 245, 249, 0.85);
+  box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.06);
+}
+.floo-demo-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #64748b;
+  margin-bottom: 7px;
+}
+.floo-demo-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.floo-demo-chip {
+  appearance: none;
+  border: none;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #1e293b;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.1);
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.floo-demo-chip:hover {
+  background: #0b0b0f;
+  color: #ffffff;
+}
+
+/* Footer */
+.floo-signin .foot {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 20px clamp(20px, 4vw, 44px);
+  font-size: 12.5px;
+  color: #687082;
+}
+.floo-signin .foot nav {
+  display: flex;
+  gap: 16px;
+}
+.floo-signin .foot a {
+  color: #525866;
+  text-decoration: none;
+}
+.floo-signin .foot a:hover {
+  color: #0b0b0f;
+}
+
+@media (max-width: 520px) {
+  .floo-signin .col {
+    margin: 12px 16px;
+    padding: 22px 20px;
+  }
+  .floo-soc-grid {
+    grid-template-columns: 1fr;
+  }
+  .floo-signin .join span.join-lbl {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .floo-signin *, .floo-signin *::before, .floo-signin *::after {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
+  }
+}
