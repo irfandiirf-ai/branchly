@@ -5,56 +5,81 @@ declare(strict_types=1);
 date_default_timezone_set('Asia/Jakarta');
 
 require_once __DIR__ . '/app/Env.php';
+require_once __DIR__ . '/app/MasterDatabase.php';
 require_once __DIR__ . '/app/Database.php';
+require_once __DIR__ . '/app/TenantManager.php';
 require_once __DIR__ . '/app/Auth.php';
 
 use App\Auth;
 use App\Database;
+use App\MasterDatabase;
+use App\TenantManager;
 
 Auth::startSession();
 
-$pdo = Database::connection();
-$ws = Database::getWorkspaceProfile();
-$wsName = $ws['workspace_name'] ?: 'Branchly';
-$wsLogo = trim((string) ($ws['app_logo_url'] ?? ''));
+$platform = MasterDatabase::getPlatformProfile();
+$wsName = $platform['platform_name'] ?: 'Branchly';
+$wsLogo = trim((string) ($platform['platform_logo_url'] ?? ''));
 
 $token = preg_replace('/[^a-zA-Z0-9_-]/', '', (string) ($_GET['t'] ?? ''));
 $link = null;
+$pdo = null;
 $statusState = 'valid'; // valid | missing | revoked | expired | locked
 $pwError = '';
 
 if ($token === '') {
     $statusState = 'missing';
 } else {
-    $stmt = $pdo->prepare('SELECT * FROM asset_share_links WHERE share_token = ? LIMIT 1');
-    $stmt->execute([$token]);
-    $link = $stmt->fetch();
+    $tenantCode = MasterDatabase::findShareLinkTenant($token);
+    $tenant = $tenantCode ? MasterDatabase::findTenantByCode($tenantCode) : null;
 
-    if (!$link) {
+    if (!$tenant) {
         $statusState = 'missing';
-    } elseif ((int) ($link['is_revoked'] ?? 0) === 1) {
-        $statusState = 'revoked';
-    } elseif (!empty($link['expires_at']) && strtotime((string) $link['expires_at']) !== false && strtotime((string) $link['expires_at']) < time()) {
-        $statusState = 'expired';
-    } elseif ((int) ($link['has_password'] ?? 0) === 1) {
-        $unlockedMap = $_SESSION['branchly_unlocked_shares'] ?? [];
-        if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['share_password'])) {
-            $entered = (string) $_POST['share_password'];
-            if (password_verify($entered, (string) ($link['password_hash'] ?? ''))) {
-                $_SESSION['branchly_unlocked_shares'][$token] = true;
-                $unlockedMap[$token] = true;
-            } else {
-                $pwError = 'Incorrect password. Please check with the sender and try again.';
-            }
+    } else {
+        try {
+            TenantManager::assertTenantLicenseValid($tenant);
+        } catch (Throwable $e) {
+            $statusState = 'revoked';
         }
-        if (empty($unlockedMap[$token])) {
-            $statusState = 'locked';
+    }
+
+    if ($statusState === 'valid' && $tenant) {
+        Database::setTenant((string) $tenant['tenant_code'], (string) $tenant['db_name'], true);
+        $pdo = Database::connection();
+        $ws = Database::getWorkspaceProfile();
+        $wsName = $ws['workspace_name'] ?: $wsName;
+        $wsLogo = trim((string) ($ws['app_logo_url'] ?? '')) ?: $wsLogo;
+
+        $stmt = $pdo->prepare('SELECT * FROM asset_share_links WHERE share_token = ? LIMIT 1');
+        $stmt->execute([$token]);
+        $link = $stmt->fetch();
+
+        if (!$link) {
+            $statusState = 'missing';
+        } elseif ((int) ($link['is_revoked'] ?? 0) === 1) {
+            $statusState = 'revoked';
+        } elseif (!empty($link['expires_at']) && strtotime((string) $link['expires_at']) !== false && strtotime((string) $link['expires_at']) < time()) {
+            $statusState = 'expired';
+        } elseif ((int) ($link['has_password'] ?? 0) === 1) {
+            $unlockedMap = $_SESSION['branchly_unlocked_shares'] ?? [];
+            if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['share_password'])) {
+                $entered = (string) $_POST['share_password'];
+                if (password_verify($entered, (string) ($link['password_hash'] ?? ''))) {
+                    $_SESSION['branchly_unlocked_shares'][$token] = true;
+                    $unlockedMap[$token] = true;
+                } else {
+                    $pwError = 'Incorrect password. Please check with the sender and try again.';
+                }
+            }
+            if (empty($unlockedMap[$token])) {
+                $statusState = 'locked';
+            }
         }
     }
 }
 
 $sharedAssets = [];
-if ($statusState === 'valid' && $link) {
+if ($statusState === 'valid' && $link && $pdo) {
     // Count view once per session
     if (empty($_SESSION['branchly_counted_shares'][$token])) {
         $upd = $pdo->prepare('UPDATE asset_share_links SET access_count = access_count + 1 WHERE id = ?');
@@ -76,16 +101,23 @@ if ($statusState === 'valid' && $link) {
     // Handle direct asset file download
     if (isset($_GET['download'])) {
         $dlId = (int) $_GET['download'];
+        $uploadsRootReal = realpath(__DIR__ . DIRECTORY_SEPARATOR . 'uploads');
         foreach ($sharedAssets as $asset) {
             if ((int) $asset['id'] === $dlId) {
                 $fp = trim((string) ($asset['file_path'] ?? ''));
                 if ($fp !== '' && !preg_match('#^https?://#i', $fp)) {
                     $absPath = __DIR__ . DIRECTORY_SEPARATOR . str_replace(['/', '\\'], DIRECTORY_SEPARATOR, ltrim($fp, '/\\'));
-                    if (is_file($absPath)) {
+                    $absReal = realpath($absPath);
+                    if (
+                        $absReal !== false
+                        && $uploadsRootReal !== false
+                        && str_starts_with(strtolower($absReal), strtolower($uploadsRootReal . DIRECTORY_SEPARATOR))
+                        && is_file($absReal)
+                    ) {
                         header('Content-Type: ' . ($asset['mime_type'] ?: 'application/octet-stream'));
                         header('Content-Disposition: attachment; filename="' . basename((string) $asset['file_name']) . '"');
-                        header('Content-Length: ' . filesize($absPath));
-                        readfile($absPath);
+                        header('Content-Length: ' . filesize($absReal));
+                        readfile($absReal);
                         exit;
                     }
                 }

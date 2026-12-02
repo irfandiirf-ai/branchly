@@ -26,12 +26,18 @@ A white-label **Full-Stack Web Application** powered by **Google Gemini API**, *
 6. **Admin Dashboard (`Brands`, `Branches`, `Users & Access`, `App Settings`)**
    - Customize Application Name & Logo, CRUD **Brands**, CRUD **Branches**, and CRUD **Users & Access** (`Super Admin`, `Brand Manager`, `Content Creator`, `Viewer`).
 
+7. **Commercial Multi-Tenant Licensing & Isolated Customer Databases ([owner.php](owner.php) & [activate.php](activate.php))**
+   - **Owner Console (`owner.php`)**: Generate and manage **Serial Numbers** (`BRCH-XXXX-XXXX-XXXX`) with `30 Days`, `90 Days`, `1 Year`, `Lifetime`, or custom durations; monitor customer workspaces; suspend/reactivate access; extend/edit licenses; reset customer Super Admin passwords; and download SQLite database backups.
+   - **First-Time Serial Activation (`activate.php`)**: Customers verify their Serial Number, set their Workspace Name & Super Admin account, and automatically receive an isolated per-customer database (`storage/tenants/<tenant_code>.sqlite` in SQLite mode, or auto-created `<DB_TENANT_PREFIX><tenant_code>` in MySQL mode) plus isolated upload directories (`uploads/tenants/<tenant_code>/`).
+   - **Email-Based Auto-Routing (`login.php`)**: Existing and newly activated customers sign in with just Email + Password; `MasterDatabase` routes each user to their isolated workspace database and enforces active/expiry license checks.
+
 ---
 
 ## Quick Start
 
 1. **Requirements:** PHP 8.1+ with `pdo_sqlite` (or `pdo_mysql`), `fileinfo`, `curl`, `openssl`, `mbstring`, and `dom` enabled.
 2. **Run Locally:**
-   - Open via Laragon (`http://localhost/plazaauto`) or `php -S localhost:8080`.
-   - Sign in at `/login.php` (seeded demo accounts use password `admin123`).
-   - Database (`storage/branchly.sqlite`) and `v8` migrations run automatically on first load.
+   - Open via Laragon (`http://localhost/branchly`) or `php -S localhost:8080`.
+   - **Owner Console:** Visit `/owner.php` (default initial credentials: `owner@branchly.app` / `owner123456`, configurable via `.env` and changeable in **Platform & Security**) to generate Serial Numbers.
+   - **Customer Activation:** Visit `/activate.php` to activate a Serial Number and provision a new isolated customer database.
+   - **Customer Sign-In:** Sign in at `/login.php` (existing legacy `storage/branchly.sqlite` workspaces are automatically registered on first boot).

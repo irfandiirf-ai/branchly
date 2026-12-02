@@ -66,6 +66,7 @@ const state = {
   shareLinks: [],
   scheduledPosts: [],
   shareBaseUrl: '',
+  license: null,
   integrations: {},
   assetTypeFilter: 'all',
   selectedAssetIds: new Set(),
@@ -405,7 +406,8 @@ function switchSettingsTab(tab) {
     ai: ['setTabBtnAi', 'settingsPaneAi', 'grid'],
     integrations: ['setTabBtnIntegrations', 'settingsPaneIntegrations', 'grid'],
     look: ['setTabBtnLook', 'settingsPaneLook', 'flex'],
-    presets: ['setTabBtnPresets', 'settingsPanePresets', 'flex']
+    presets: ['setTabBtnPresets', 'settingsPanePresets', 'flex'],
+    license: ['setTabBtnLicense', 'settingsPaneLicense', 'grid']
   };
   Object.entries(map).forEach(([k, [btnId, paneId, disp]]) => {
     const on = k === tab;
@@ -442,6 +444,10 @@ async function handleMediaUpload(fileInput, targetInputId, previewElId) {
       body: fd
     });
     const data = await res.json();
+    if (data.license_blocked) {
+      window.location.href = 'login.php?license_error=' + encodeURIComponent(data.error || 'Workspace license inactive.');
+      return;
+    }
     if (res.status === 401 || data.auth_required) {
       window.location.href = 'login.php';
       return;
@@ -488,6 +494,10 @@ async function apiCall(action, payload = null) {
     data = await res.json();
   } catch (_) {
     throw new Error(`Invalid server response (HTTP ${res.status})`);
+  }
+  if (data.license_blocked) {
+    window.location.href = 'login.php?license_error=' + encodeURIComponent(data.error || 'Workspace license inactive.');
+    throw new Error(data.error || 'License blocked');
   }
   if (res.status === 401 || data.auth_required) {
     window.location.href = 'login.php';
@@ -661,6 +671,7 @@ async function loadBootstrapData() {
     state.shareLinks = data.share_links || [];
     state.scheduledPosts = data.scheduled_posts || [];
     state.shareBaseUrl = data.share_base_url || 'share.php?t=';
+    state.license = data.license || null;
     state.integrations = data.integrations || {};
     state.settings = data.settings || state.settings;
 
@@ -689,6 +700,7 @@ async function loadBootstrapData() {
 
     populateDynamicControls();
     renderGlobalChrome();
+    renderLicenseSettingsPane();
     renderDashboard();
     renderContentHub();
     renderAutopostView();
@@ -939,14 +951,23 @@ function renderGlobalChrome() {
     ? `✅ Active key (${state.settings.masked_api_key}) • Engine: ${state.settings.db_driver}`
     : `⚠️ GEMINI_API_KEY not set yet • Engine: ${state.settings.db_driver}`;
 
+  const lic = state.license;
+  const licExpiringSoon = Boolean(lic && !lic.is_lifetime && lic.days_remaining !== null && Number(lic.days_remaining) <= 7);
+
   const bellDot = document.getElementById('bellDot');
   if (bellDot) {
-    bellDot.style.background = state.settings.has_api_key ? 'var(--fy-600)' : 'var(--fy-rose)';
+    bellDot.style.background = (state.settings.has_api_key && !licExpiringSoon) ? 'var(--fy-600)' : 'var(--fy-rose)';
   }
 
   const trayItems = document.getElementById('trayStatusItems');
   if (trayItems) {
+    const licWarnHtml = licExpiringSoon
+      ? `<div style="padding:10px 12px;border-radius:14px;background:var(--fy-rose-bg);color:var(--fy-rose);font-size:13px;">
+           <strong>⚠️ License Expiring Soon:</strong> ${Number(lic.days_remaining)} day(s) left (${escHtml(String(lic.expires_at || '').slice(0, 10))}).
+         </div>`
+      : '';
     trayItems.innerHTML = `
+      ${licWarnHtml}
       <div style="padding:10px 12px;border-radius:14px;background:var(--fy-soft);font-size:13px;">
         <strong>App:</strong> ${escHtml(ws.workspace_name)} · <strong>Role:</strong> ${escHtml(u.role)}
       </div>
@@ -957,6 +978,125 @@ function renderGlobalChrome() {
         <strong>Hub Data:</strong> ${state.guidelines.length} Brands · ${state.branches.length} Branches · ${state.insights.length} Insights
       </div>
     `;
+  }
+}
+
+function renderLicenseSettingsPane() {
+  const pane = document.getElementById('settingsPaneLicense');
+  if (!pane) return;
+  const lic = state.license;
+  if (!lic) {
+    pane.innerHTML = '<p style="margin:0;color:var(--muted-foreground);">License details unavailable.</p>';
+    return;
+  }
+
+  const eff = String(lic.effective_status || 'active').toUpperCase();
+  const statusBg = eff === 'ACTIVE' ? 'var(--fy-soft)' : 'var(--fy-rose-bg)';
+  const statusColor = eff === 'ACTIVE' ? 'var(--fy-text)' : 'var(--fy-rose)';
+  const expText = lic.is_lifetime
+    ? 'Lifetime (Tidak ada batas waktu)'
+    : `${String(lic.expires_at || '').slice(0, 10)} (${lic.days_remaining} hari tersisa)`;
+
+  const quotas = lic.quotas || {};
+  const usage = lic.usage || {};
+  const quotaItems = [
+    { label: 'Brands', used: Number(usage.brands ?? state.guidelines.length), max: Number(quotas.max_brands || 0), unit: '' },
+    { label: 'Branches', used: Number(usage.branches ?? state.branches.length), max: Number(quotas.max_branches || 0), unit: '' },
+    { label: 'Users', used: Number(usage.users ?? state.users.length), max: Number(quotas.max_users || 0), unit: '' },
+    { label: 'Storage', used: Number(usage.storage_mb ?? 0), max: Number(quotas.max_storage_mb || 0), unit: ' MB' }
+  ];
+
+  const quotaCardsHtml = quotaItems.map((q) => {
+    const isUnlim = q.max <= 0;
+    const pct = isUnlim ? 15 : Math.min(100, Math.round((q.used / q.max) * 100));
+    const barColor = (!isUnlim && pct >= 90) ? 'var(--fy-rose)' : 'var(--fy-600)';
+    return `
+      <div style="padding:14px 16px;border-radius:16px;background:var(--muted);display:grid;gap:8px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:12.5px;">
+          <strong style="color:var(--muted-foreground);">${escHtml(q.label)}</strong>
+          <span style="font-weight:700;">${q.used}${q.unit} / ${isUnlim ? '∞' : (q.max + q.unit)}</span>
+        </div>
+        <div style="height:6px;border-radius:999px;background:var(--border);overflow:hidden;">
+          <div style="height:100%;width:${pct}%;background:${barColor};border-radius:999px;"></div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  const isSuperAdmin = String(state.activeUser?.role || '') === 'Super Admin';
+  const renewHtml = isSuperAdmin
+    ? `<form onsubmit="submitRenewalSerialForm(event)" style="padding:16px;border-radius:18px;background:var(--muted);display:grid;gap:10px;">
+         <div>
+           <strong style="font-size:15px;">🔑 Perpanjang / Upgrade Lisensi dengan Serial Baru</strong>
+           <p style="margin:3px 0 0;font-size:12.5px;color:var(--muted-foreground);">Masukkan serial number baru untuk memperpanjang masa aktif atau meningkatkan kuota paket Anda.</p>
+         </div>
+         <div style="display:flex;gap:10px;flex-wrap:wrap;">
+           <input type="text" id="inpRenewSerialInApp" class="fy-input" style="flex:1;min-width:220px;text-transform:uppercase;font-weight:700;" placeholder="BRCH-XXXX-XXXX-XXXX" required>
+           <button type="submit" class="fy-btn-pill fy-primary" id="btnRedeemInApp">Aktifkan Serial</button>
+         </div>
+       </form>`
+    : '';
+
+  pane.innerHTML = `
+    <div>
+      <h2 style="margin:0;font-size:20px;font-weight:600;letter-spacing:-0.02em;">Workspace License &amp; Isolated Database</h2>
+      <p style="margin:4px 0 0;font-size:14px;color:var(--muted-foreground);">Informasi aktivasi serial number, kuota paket, dan database terisolasi untuk workspace Anda.</p>
+    </div>
+
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;">
+      <div style="padding:15px 16px;border-radius:16px;background:var(--muted);">
+        <div style="font-size:12px;font-weight:600;color:var(--muted-foreground);">Status Lisensi</div>
+        <div style="margin-top:6px;">
+          <span class="fy-tag" style="background:${statusBg};color:${statusColor};">${escHtml(eff)}</span>
+        </div>
+      </div>
+      <div style="padding:15px 16px;border-radius:16px;background:var(--muted);">
+        <div style="font-size:12px;font-weight:600;color:var(--muted-foreground);">Paket / Plan</div>
+        <div style="margin-top:6px;font-size:16px;font-weight:700;">${escHtml(lic.plan_name || 'Pro Plan')}</div>
+      </div>
+      <div style="padding:15px 16px;border-radius:16px;background:var(--muted);">
+        <div style="font-size:12px;font-weight:600;color:var(--muted-foreground);">Masa Aktif</div>
+        <div style="margin-top:6px;font-size:14px;font-weight:600;">${escHtml(expText)}</div>
+      </div>
+      <div style="padding:15px 16px;border-radius:16px;background:var(--muted);">
+        <div style="font-size:12px;font-weight:600;color:var(--muted-foreground);">Serial Number</div>
+        <div style="margin-top:6px;font-family:monospace;font-size:14px;font-weight:700;">${escHtml(lic.serial_key || '-')}</div>
+      </div>
+      <div style="padding:15px 16px;border-radius:16px;background:var(--muted);">
+        <div style="font-size:12px;font-weight:600;color:var(--muted-foreground);">Workspace Code</div>
+        <div style="margin-top:6px;font-family:monospace;font-size:14px;font-weight:700;">${escHtml(lic.tenant_code || '-')}</div>
+      </div>
+      <div style="padding:15px 16px;border-radius:16px;background:var(--muted);">
+        <div style="font-size:12px;font-weight:600;color:var(--muted-foreground);">Isolated Database Engine</div>
+        <div style="margin-top:6px;font-size:13.5px;font-weight:600;">${escHtml(lic.db_driver || 'SQLITE')} · <span style="font-family:monospace;font-size:12px;">${escHtml(lic.db_name || '')}</span></div>
+      </div>
+    </div>
+
+    <div>
+      <h3 style="margin:6px 0 10px;font-size:15px;font-weight:600;">Pemakaian Kuota Paket</h3>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;">
+        ${quotaCardsHtml}
+      </div>
+    </div>
+
+    ${renewHtml}
+  `;
+}
+
+async function submitRenewalSerialForm(e) {
+  e.preventDefault();
+  const inp = document.getElementById('inpRenewSerialInApp');
+  const serial = String(inp?.value || '').trim().toUpperCase();
+  if (!serial) return;
+  try {
+    const data = await apiCall('redeem_renewal_serial', { serial_key: serial });
+    state.license = data.license || state.license;
+    if (inp) inp.value = '';
+    renderLicenseSettingsPane();
+    renderGlobalChrome();
+    sayToast(data.message || 'Lisensi diperbarui!');
+  } catch (err) {
+    sayToast(err.message, true);
   }
 }
 
@@ -2016,6 +2156,7 @@ async function submitContentForm(event, generateNow = false) {
     closeModal('modalContent');
     populateDynamicControls();
     renderGlobalChrome();
+    renderLicenseSettingsPane();
     renderDashboard();
     renderContentHub();
     sayToast(res.message);
@@ -2058,6 +2199,7 @@ async function deleteContentRow(id) {
     state.selectedIds.delete(Number(id));
     populateDynamicControls();
     renderGlobalChrome();
+    renderLicenseSettingsPane();
     renderDashboard();
     renderContentHub();
     syncBulkBar();

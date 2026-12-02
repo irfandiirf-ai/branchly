@@ -5,7 +5,9 @@ declare(strict_types=1);
 date_default_timezone_set('Asia/Jakarta');
 
 require_once __DIR__ . '/app/Env.php';
+require_once __DIR__ . '/app/MasterDatabase.php';
 require_once __DIR__ . '/app/Database.php';
+require_once __DIR__ . '/app/TenantManager.php';
 require_once __DIR__ . '/app/GeminiService.php';
 require_once __DIR__ . '/app/Auth.php';
 require_once __DIR__ . '/app/GoogleDriveService.php';
@@ -15,16 +17,29 @@ use App\Auth;
 use App\Database;
 use App\GeminiService;
 use App\GoogleDriveService;
+use App\MasterDatabase;
 use App\SocialPublishService;
+use App\TenantManager;
 
 Auth::startSession();
 
 $action = trim((string) ($_GET['action'] ?? 'bootstrap'));
 
 // ---------------------------------------------------------------------------
-// AUTHENTICATION GATE — every action except sign-in endpoints requires a session
+// AUTHENTICATION GATE — every action except sign-in / activation endpoints requires a session
 // ---------------------------------------------------------------------------
-$publicActions = ['auth_login', 'auth_register', 'auth_sso', 'auth_status'];
+$publicActions = [
+    'auth_login',
+    'auth_register',
+    'auth_sso',
+    'auth_status',
+    'auth_logout',
+    'auth_forgot_password',
+    'auth_reset_password',
+    'license_check',
+    'license_activate',
+    'license_renew_by_login',
+];
 if (!in_array($action, $publicActions, true) && !Auth::isLoggedIn()) {
     http_response_code(401);
     header('Content-Type: application/json; charset=UTF-8');
@@ -39,6 +54,7 @@ if (!in_array($action, $publicActions, true) && !Auth::isLoggedIn()) {
 // Direct CSV download for Content Hub
 if ($action === 'export_csv') {
     try {
+        TenantManager::bootSessionTenant();
         $pdo = Database::connection();
         $ws = Database::getWorkspaceProfile();
         $slug = preg_replace('/[^A-Za-z0-9_-]/', '_', $ws['workspace_name'] ?: 'Branchly') ?: 'Branchly';
@@ -117,6 +133,7 @@ if ($action === 'export_csv') {
 // Direct CSV download for Monthly Insights
 if ($action === 'export_insights_csv') {
     try {
+        TenantManager::bootSessionTenant();
         $pdo = Database::connection();
         $ws = Database::getWorkspaceProfile();
         $slug = preg_replace('/[^A-Za-z0-9_-]/', '_', $ws['workspace_name'] ?: 'Branchly') ?: 'Branchly';
@@ -407,8 +424,148 @@ function processSingleContentItem(
 }
 
 try {
-    $pdo = Database::connection();
     $input = readJsonInput();
+
+    // Public actions run before any tenant DB connection is opened
+    if (in_array($action, $publicActions, true)) {
+        switch ($action) {
+            case 'auth_status': {
+                respondJson([
+                    'ok' => true,
+                    'logged_in' => Auth::isLoggedIn(),
+                    'tenant_code' => Auth::loggedInTenantCode(),
+                ]);
+            }
+
+            case 'auth_logout': {
+                Auth::logout();
+                respondJson(['ok' => true, 'message' => 'Signed out.']);
+            }
+
+            case 'license_check': {
+                $serial = (string) ($input['serial_key'] ?? $_GET['serial_key'] ?? '');
+                $res = TenantManager::checkSerialKey($serial);
+                respondJson(array_merge(['ok' => true], $res));
+            }
+
+            case 'license_activate': {
+                $res = TenantManager::activateSerial($input);
+                Auth::loginTenantUser((int) $res['user']['id'], $res['tenant']);
+                MasterDatabase::touchTenantLastLogin((int) $res['tenant']['id']);
+                respondJson([
+                    'ok' => true,
+                    'message' => 'Workspace berhasil diaktivasi! Mengarahkan ke dashboard...',
+                    'user' => $res['user'],
+                    'license' => $res['license'],
+                ]);
+            }
+
+            case 'auth_login': {
+                $email = strtolower(trim((string) ($input['email'] ?? '')));
+                $password = (string) ($input['password'] ?? '');
+                if ($email === '' || $password === '') {
+                    throw new RuntimeException('Please enter both your email address and password.');
+                }
+
+                $tenant = MasterDatabase::findTenantByEmail($email);
+                if (!$tenant) {
+                    throw new RuntimeException('Invalid email address or password.');
+                }
+
+                TenantManager::assertTenantLicenseValid($tenant);
+                Database::setTenant((string) $tenant['tenant_code'], (string) $tenant['db_name'], true);
+                $tenantPdo = Database::connection();
+
+                $user = Auth::attempt($tenantPdo, $email, $password, $tenant);
+                MasterDatabase::touchTenantLastLogin((int) $tenant['id']);
+
+                respondJson([
+                    'ok' => true,
+                    'message' => 'Welcome back, ' . $user['full_name'] . '!',
+                    'user' => $user,
+                    'license' => TenantManager::buildLicenseSummary($tenant),
+                ]);
+            }
+
+            case 'auth_register': {
+                throw new RuntimeException(
+                    'Pendaftaran mandiri dinonaktifkan. Pelanggan baru dapat mengaktivasi workspace dengan Serial Number melalui halaman Aktivasi, atau hubungi Super Admin workspace Anda.'
+                );
+            }
+
+            case 'auth_sso': {
+                $provider = trim((string) ($input['provider'] ?? 'Google'));
+                throw new RuntimeException(
+                    "{$provider} single sign-on is not configured for this workspace yet. Please sign in with your email and password."
+                );
+            }
+
+            case 'auth_forgot_password': {
+                $email = strtolower(trim((string) ($input['email'] ?? '')));
+                TenantManager::createPasswordResetRequest($email, appBaseUrl());
+                respondJson([
+                    'ok' => true,
+                    'message' => 'Jika email terdaftar dan workspace aktif, link reset password telah dibuat & dikirim (berlaku 30 menit). Jika server belum memiliki SMTP, hubungi Owner untuk mendapatkan link reset.',
+                ]);
+            }
+
+            case 'auth_reset_password': {
+                $token = (string) ($input['token'] ?? '');
+                $newPw = (string) ($input['new_password'] ?? '');
+                TenantManager::completePasswordReset($token, $newPw);
+                respondJson([
+                    'ok' => true,
+                    'message' => 'Password berhasil diperbarui! Silakan masuk dengan password baru Anda.',
+                ]);
+            }
+
+            case 'license_renew_by_login': {
+                $email = strtolower(trim((string) ($input['email'] ?? '')));
+                $password = (string) ($input['password'] ?? '');
+                $serial = (string) ($input['serial_key'] ?? '');
+                if ($email === '' || $password === '' || trim($serial) === '') {
+                    throw new RuntimeException('Email, password, dan Serial Number baru wajib diisi.');
+                }
+
+                $tenant = MasterDatabase::findTenantByEmail($email);
+                if (!$tenant) {
+                    throw new RuntimeException('Email atau password tidak valid.');
+                }
+                if (strtolower((string) ($tenant['status'] ?? 'active')) === 'suspended') {
+                    throw new RuntimeException('Workspace Anda sedang disuspend. Hubungi Owner layanan.');
+                }
+
+                Database::setTenant((string) $tenant['tenant_code'], (string) $tenant['db_name'], true);
+                $tenantPdo = Database::connection();
+                $user = Auth::attempt($tenantPdo, $email, $password, null);
+
+                $res = TenantManager::redeemRenewalSerial((int) $tenant['id'], $serial, $email);
+                Auth::loginTenantUser((int) $user['id'], $res['tenant']);
+                MasterDatabase::touchTenantLastLogin((int) $res['tenant']['id']);
+
+                respondJson([
+                    'ok' => true,
+                    'message' => 'Lisensi workspace berhasil diperpanjang! Mengarahkan ke dashboard...',
+                    'user' => $user,
+                    'license' => $res['license'],
+                ]);
+            }
+        }
+    }
+
+    try {
+        $activeTenant = TenantManager::bootSessionTenant();
+    } catch (Throwable $licenseErr) {
+        Auth::logout();
+        respondJson([
+            'ok' => false,
+            'auth_required' => true,
+            'license_blocked' => true,
+            'error' => $licenseErr->getMessage(),
+        ], 403);
+    }
+
+    $pdo = Database::connection();
 
     switch ($action) {
         case 'bootstrap': {
@@ -458,6 +615,7 @@ try {
             respondJson([
                 'ok' => true,
                 'workspace' => Database::getWorkspaceProfile(),
+                'license' => TenantManager::buildLicenseSummary($activeTenant, $pdo),
                 'active_user' => Database::getActiveUser($pdo),
                 'users' => $users,
                 'branches' => $branches,
@@ -592,6 +750,7 @@ try {
             if (($file['size'] ?? 0) > $maxBytes) {
                 throw new RuntimeException('Image size must be 3 MB or less.');
             }
+            TenantManager::assertQuotaAvailable($pdo, $activeTenant, 'storage', (int) ($file['size'] ?? 0));
 
             $tmpPath = (string) $file['tmp_name'];
             $finfo = new finfo(FILEINFO_MIME_TYPE);
@@ -608,7 +767,8 @@ try {
                 throw new RuntimeException('Unsupported format. Please upload PNG, JPG, WEBP, or GIF.');
             }
 
-            $uploadDir = __DIR__ . DIRECTORY_SEPARATOR . 'uploads';
+            $paths = TenantManager::uploadPaths((string) $activeTenant['tenant_code']);
+            $uploadDir = $paths['media_dir_abs'];
             if (!is_dir($uploadDir) && !mkdir($uploadDir, 0775, true) && !is_dir($uploadDir)) {
                 throw new RuntimeException('Could not create uploads directory.');
             }
@@ -623,7 +783,7 @@ try {
 
             respondJson([
                 'ok' => true,
-                'url' => 'uploads/' . $safeName,
+                'url' => $paths['media_rel_prefix'] . $safeName,
                 'message' => 'Image uploaded successfully.',
             ]);
         }
@@ -653,6 +813,7 @@ try {
             Database::setSetting('CTA_OPTIONS', $ctas);
             Database::setSetting('PILLAR_OPTIONS', $pillars);
             Database::setSetting('FUNNEL_OPTIONS', $funnels);
+            MasterDatabase::updateTenantWorkspaceName((int) $activeTenant['id'], $wsName);
 
             respondJson([
                 'ok' => true,
@@ -677,6 +838,17 @@ try {
                 'message' => $preset === 'blank'
                     ? 'Workspace cleared — ready for your custom brand setup.'
                     : 'Starter template loaded successfully.',
+            ]);
+        }
+
+        case 'redeem_renewal_serial': {
+            requireRole($pdo, ['Super Admin']);
+            $serial = (string) ($input['serial_key'] ?? '');
+            $res = TenantManager::redeemRenewalSerial((int) $activeTenant['id'], $serial, currentUserName($pdo));
+            respondJson([
+                'ok' => true,
+                'message' => 'Lisensi berhasil diperpanjang / diperbarui!',
+                'license' => TenantManager::buildLicenseSummary($res['tenant'], $pdo),
             ]);
         }
 
@@ -776,6 +948,16 @@ try {
             }
 
             if ($id > 0) {
+                $oldStmt = $pdo->prepare('SELECT email FROM users WHERE id = ? LIMIT 1');
+                $oldStmt->execute([$id]);
+                $oldEmail = strtolower(trim((string) ($oldStmt->fetchColumn() ?: '')));
+
+                $dupLocal = $pdo->prepare('SELECT COUNT(*) FROM users WHERE LOWER(email) = ? AND id != ?');
+                $dupLocal->execute([$email, $id]);
+                if ((int) $dupLocal->fetchColumn() > 0) {
+                    throw new RuntimeException('Another user in this workspace already uses this email address.');
+                }
+
                 if ($role !== 'Super Admin' || $status !== 'Active') {
                     $adminCountStmt = $pdo->prepare("SELECT COUNT(*) FROM users WHERE role = 'Super Admin' AND status = 'Active' AND id != ?");
                     $adminCountStmt->execute([$id]);
@@ -784,6 +966,13 @@ try {
                     }
                 }
 
+                MasterDatabase::registerUserEmail(
+                    $email,
+                    (int) $activeTenant['id'],
+                    (string) $activeTenant['tenant_code'],
+                    $role
+                );
+
                 $upd = $pdo->prepare('
                     UPDATE users
                     SET full_name = ?, email = ?, job_title = ?, photo_url = ?, role = ?, status = ?
@@ -791,11 +980,30 @@ try {
                 ');
                 $upd->execute([$fullName, $email, $jobTitle, $photoUrl, $role, $status, $id]);
 
+                if ($oldEmail !== '' && $oldEmail !== $email) {
+                    MasterDatabase::removeUserEmail($oldEmail);
+                }
+
                 if ($newPassword !== '') {
                     $pw = $pdo->prepare('UPDATE users SET password_hash = ? WHERE id = ?');
                     $pw->execute([password_hash($newPassword, PASSWORD_DEFAULT), $id]);
                 }
             } else {
+                TenantManager::assertQuotaAvailable($pdo, $activeTenant, 'users');
+
+                $dupLocal = $pdo->prepare('SELECT COUNT(*) FROM users WHERE LOWER(email) = ?');
+                $dupLocal->execute([$email]);
+                if ((int) $dupLocal->fetchColumn() > 0) {
+                    throw new RuntimeException('A user with this email already exists in this workspace.');
+                }
+
+                MasterDatabase::registerUserEmail(
+                    $email,
+                    (int) $activeTenant['id'],
+                    (string) $activeTenant['tenant_code'],
+                    $role
+                );
+
                 $ins = $pdo->prepare('
                     INSERT INTO users (full_name, email, password_hash, job_title, photo_url, role, status, created_at)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
@@ -828,8 +1036,16 @@ try {
                 throw new RuntimeException('Cannot delete the last Super Admin.');
             }
 
+            $delStmt = $pdo->prepare('SELECT email FROM users WHERE id = ? LIMIT 1');
+            $delStmt->execute([$id]);
+            $deletedEmail = (string) ($delStmt->fetchColumn() ?: '');
+
             $del = $pdo->prepare('DELETE FROM users WHERE id = ?');
             $del->execute([$id]);
+
+            if ($deletedEmail !== '') {
+                MasterDatabase::removeUserEmail($deletedEmail);
+            }
 
             respondJson([
                 'ok' => true,
@@ -876,6 +1092,8 @@ try {
                     $cascade->execute([$brand, $oldBrand]);
                 }
             } else {
+                TenantManager::assertQuotaAvailable($pdo, $activeTenant, 'brands');
+
                 $ins = $pdo->prepare('
                     INSERT INTO brand_guidelines
                     (brand, logo_url, hq_location, website_url, instagram_url, tiktok_url, persona_tone, kata_kunci_wajib, larangan_aturan)
@@ -949,6 +1167,8 @@ try {
                     $hashtagWajib, $urlLanding, $fokusKonten, $branchId,
                 ]);
             } else {
+                TenantManager::assertQuotaAvailable($pdo, $activeTenant, 'branches');
+
                 $ins = $pdo->prepare('
                     INSERT INTO master_cabang
                     (branch_id, brand, nama_cabang, logo_url, kota, alamat_lokasi, ig_handle, instagram_url, tiktok_handle, tiktok_url, whatsapp_url, hashtag_wajib, url_landing_page, fokus_konten)
@@ -1795,9 +2015,10 @@ try {
             $uploader = currentUserName($pdo);
             $now = date('Y-m-d H:i:s');
 
-            $assetDir = __DIR__ . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'assets';
+            $paths = TenantManager::uploadPaths((string) $activeTenant['tenant_code']);
+            $assetDir = $paths['asset_dir_abs'];
             if (!is_dir($assetDir) && !mkdir($assetDir, 0775, true) && !is_dir($assetDir)) {
-                throw new RuntimeException('Failed to create uploads/assets directory.');
+                throw new RuntimeException('Failed to create tenant assets upload directory.');
             }
 
             $ins = $pdo->prepare('
@@ -1831,6 +2052,12 @@ try {
             }
 
             if ($filesList !== []) {
+                $totalIncomingBytes = 0;
+                foreach ($filesList as $fItem) {
+                    $totalIncomingBytes += (int) ($fItem['size'] ?? 0);
+                }
+                TenantManager::assertQuotaAvailable($pdo, $activeTenant, 'storage', $totalIncomingBytes);
+
                 $finfo = new finfo(FILEINFO_MIME_TYPE);
                 $blockedExts = ['php', 'phtml', 'phar', 'exe', 'bat', 'cmd', 'sh', 'cgi', 'pl', 'htaccess'];
 
@@ -1853,7 +2080,7 @@ try {
                         throw new RuntimeException("Failed to save uploaded file \"{$origName}\".");
                     }
 
-                    $relPath = 'uploads/assets/' . $storedName;
+                    $relPath = $paths['asset_rel_prefix'] . $storedName;
                     $assetType = GoogleDriveService::detectAssetType($mime, $origName);
                     $title = ($customTitle !== '' && count($filesList) === 1)
                         ? $customTitle
@@ -2092,12 +2319,21 @@ try {
             $rowsStmt = $pdo->prepare("SELECT * FROM brand_assets WHERE id IN ({$placeholders})");
             $rowsStmt->execute($ids);
 
+            $paths = TenantManager::uploadPaths((string) $activeTenant['tenant_code']);
+            $tenantRootReal = realpath($paths['tenant_root_abs']);
+
             foreach ($rowsStmt->fetchAll() as $a) {
                 $fp = (string) ($a['file_path'] ?? '');
                 if ($fp !== '' && !preg_match('#^https?://#i', $fp)) {
                     $abs = __DIR__ . DIRECTORY_SEPARATOR . str_replace(['/', '\\'], DIRECTORY_SEPARATOR, ltrim($fp, '/\\'));
-                    if (is_file($abs)) {
-                        @unlink($abs);
+                    $absReal = realpath($abs);
+                    if (
+                        $absReal !== false
+                        && $tenantRootReal !== false
+                        && str_starts_with(strtolower($absReal), strtolower($tenantRootReal . DIRECTORY_SEPARATOR))
+                        && is_file($absReal)
+                    ) {
+                        @unlink($absReal);
                     }
                 }
                 if ($deleteDrive && !empty($a['gdrive_file_id'])) {
@@ -2169,6 +2405,8 @@ try {
                 $now,
             ]);
 
+            MasterDatabase::registerShareToken($token, (string) $activeTenant['tenant_code']);
+
             $shareUrl = appBaseUrl() . '/share.php?t=' . $token;
 
             respondJson([
@@ -2193,8 +2431,15 @@ try {
         case 'delete_share_link': {
             requireRole($pdo, ['Super Admin', 'Brand Manager']);
             $id = (int) ($input['id'] ?? 0);
+            $tokStmt = $pdo->prepare('SELECT share_token FROM asset_share_links WHERE id = ? LIMIT 1');
+            $tokStmt->execute([$id]);
+            $tok = (string) ($tokStmt->fetchColumn() ?: '');
+
             $del = $pdo->prepare('DELETE FROM asset_share_links WHERE id = ?');
             $del->execute([$id]);
+            if ($tok !== '') {
+                MasterDatabase::removeShareToken($tok);
+            }
             respondJson(['ok' => true, 'message' => 'Share link record deleted.']);
         }
 

@@ -3,12 +3,23 @@ declare(strict_types=1);
 date_default_timezone_set('Asia/Jakarta');
 
 require_once __DIR__ . '/app/Env.php';
+require_once __DIR__ . '/app/MasterDatabase.php';
 require_once __DIR__ . '/app/Database.php';
+require_once __DIR__ . '/app/TenantManager.php';
 require_once __DIR__ . '/app/Auth.php';
 
 \App\Auth::startSession();
 if (!\App\Auth::isLoggedIn()) {
-    header('Location: login.php');
+    $showLanding = \App\MasterDatabase::getSetting('PUBLIC_LANDING_ENABLED', '0') === '1';
+    header('Location: ' . ($showLanding ? 'landing.php' : 'login.php'));
+    exit;
+}
+
+try {
+    \App\TenantManager::bootSessionTenant();
+} catch (\Throwable $licenseErr) {
+    \App\Auth::logout();
+    header('Location: login.php?license_error=' . rawurlencode($licenseErr->getMessage()));
     exit;
 }
 ?>
@@ -923,6 +934,7 @@ if (!\App\Auth::isLoggedIn()) {
                 <button type="button" class="fy-seg-btn" id="setTabBtnIntegrations" style="text-align:left;justify-content:flex-start;height:44px;" onclick="switchSettingsTab('integrations')">☁️ Drive &amp; Auto-Post API</button>
                 <button type="button" class="fy-seg-btn" id="setTabBtnLook" style="text-align:left;justify-content:flex-start;height:44px;" onclick="switchSettingsTab('look')">🎨 Appearance</button>
                 <button type="button" class="fy-seg-btn" id="setTabBtnPresets" style="text-align:left;justify-content:flex-start;height:44px;" onclick="switchSettingsTab('presets')">📦 Starter Templates</button>
+                <button type="button" class="fy-seg-btn" id="setTabBtnLicense" style="text-align:left;justify-content:flex-start;height:44px;" onclick="switchSettingsTab('license')">🔑 License &amp; Plan</button>
               </div>
             </div>
 
@@ -1135,6 +1147,8 @@ if (!\App\Auth::isLoggedIn()) {
                   </div>
                 </div>
               </div>
+
+              <div id="settingsPaneLicense" style="display:none;gap:16px;align-content:start;"></div>
             </div>
           </div>
         </div>

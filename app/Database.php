@@ -10,11 +10,71 @@ use RuntimeException;
 final class Database
 {
     private static ?PDO $pdo = null;
+    private static ?string $activeTenantCode = null;
+    private static ?string $activeDbName = null;
+    private static bool $skipDemoSeed = false;
+
+    public static function setTenant(?string $tenantCode, ?string $dbName = null, bool $skipDemoSeed = false): void
+    {
+        $cleanCode = $tenantCode !== null ? (preg_replace('/[^a-zA-Z0-9_-]/', '', trim($tenantCode)) ?: '') : null;
+        if ($cleanCode === '') {
+            $cleanCode = null;
+        }
+        $cleanDb = $dbName !== null ? trim($dbName) : null;
+        if ($cleanDb === '') {
+            $cleanDb = null;
+        }
+
+        if (
+            self::$activeTenantCode !== $cleanCode
+            || self::$activeDbName !== $cleanDb
+            || self::$skipDemoSeed !== $skipDemoSeed
+        ) {
+            self::$pdo = null;
+        }
+
+        self::$activeTenantCode = $cleanCode;
+        self::$activeDbName = $cleanDb;
+        self::$skipDemoSeed = $skipDemoSeed;
+    }
+
+    public static function getTenantCode(): ?string
+    {
+        return self::$activeTenantCode;
+    }
+
+    public static function getDbName(): ?string
+    {
+        return self::$activeDbName;
+    }
+
+    public static function getSkipDemoSeed(): bool
+    {
+        return self::$skipDemoSeed;
+    }
+
+    public static function resetConnection(): void
+    {
+        self::$pdo = null;
+    }
 
     public static function connection(): PDO
     {
         if (self::$pdo !== null) {
             return self::$pdo;
+        }
+
+        $tenantCode = self::$activeTenantCode;
+        $tenantDbName = self::$activeDbName;
+        if ($tenantCode === null && class_exists(Auth::class)) {
+            $sessCode = Auth::loggedInTenantCode();
+            if ($sessCode !== '') {
+                $tenantCode = preg_replace('/[^a-zA-Z0-9_-]/', '', $sessCode) ?: null;
+                $sessDb = Auth::loggedInTenantDb();
+                if ($sessDb !== '') {
+                    $tenantDbName = $sessDb;
+                }
+            }
         }
 
         Env::load();
@@ -23,7 +83,15 @@ final class Database
         if ($driver === 'mysql') {
             $host = Env::get('DB_HOST', '127.0.0.1');
             $port = Env::get('DB_PORT', '3306');
-            $dbName = preg_replace('/[^a-zA-Z0-9_]/', '', Env::get('DB_DATABASE', 'branchly_hub')) ?: 'branchly_hub';
+            if ($tenantDbName !== null && $tenantDbName !== '') {
+                $rawDb = $tenantDbName;
+            } elseif ($tenantCode !== null && $tenantCode !== '') {
+                $prefix = Env::get('DB_TENANT_PREFIX', 'branchly_');
+                $rawDb = $prefix . $tenantCode;
+            } else {
+                $rawDb = Env::get('DB_DATABASE', 'branchly_hub');
+            }
+            $dbName = preg_replace('/[^a-zA-Z0-9_]/', '', $rawDb) ?: 'branchly_hub';
             $user = Env::get('DB_USERNAME', 'root');
             $pass = Env::get('DB_PASSWORD', '');
 
@@ -52,7 +120,31 @@ final class Database
             if (!is_dir($storageDir) && !mkdir($storageDir, 0775, true) && !is_dir($storageDir)) {
                 throw new RuntimeException('Failed to create storage directory for SQLite database.');
             }
-            $dbPath = $storageDir . DIRECTORY_SEPARATOR . 'branchly.sqlite';
+            $tenantsDir = $storageDir . DIRECTORY_SEPARATOR . 'tenants';
+            if (!is_dir($tenantsDir)) {
+                @mkdir($tenantsDir, 0775, true);
+            }
+            $htaccessPath = $tenantsDir . DIRECTORY_SEPARATOR . '.htaccess';
+            if (is_dir($tenantsDir) && !is_file($htaccessPath)) {
+                @file_put_contents($htaccessPath, "<IfModule mod_authz_core.c>\n    Require all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\n    Order deny,allow\n    Deny from all\n</IfModule>\n");
+            }
+
+            if ($tenantDbName !== null && $tenantDbName !== '') {
+                $rel = ltrim(str_replace('\\', '/', $tenantDbName), '/');
+                if (str_contains($rel, '..') || !preg_match('/^[a-zA-Z0-9_.\-\/]+$/', $rel)) {
+                    throw new RuntimeException('Invalid tenant database path.');
+                }
+                $dbPath = $storageDir . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $rel);
+                $parentDir = dirname($dbPath);
+                if (!is_dir($parentDir) && !mkdir($parentDir, 0775, true) && !is_dir($parentDir)) {
+                    throw new RuntimeException('Failed to create tenant database directory.');
+                }
+            } elseif ($tenantCode !== null && $tenantCode !== '') {
+                $dbPath = $tenantsDir . DIRECTORY_SEPARATOR . $tenantCode . '.sqlite';
+            } else {
+                $dbPath = $storageDir . DIRECTORY_SEPARATOR . 'branchly.sqlite';
+            }
+
             $pdo = new PDO('sqlite:' . $dbPath, null, null, [
                 PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
                 PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
@@ -304,45 +396,47 @@ final class Database
         $initCheck = $pdo->prepare("SELECT setting_value FROM app_settings WHERE setting_key = 'INITIALIZED_V8' LIMIT 1");
         $initCheck->execute();
         if (!$initCheck->fetchColumn()) {
-            $hasAnyBrand = (int) $pdo->query('SELECT COUNT(*) FROM brand_guidelines')->fetchColumn() > 0;
-            if (!$hasAnyBrand) {
-                self::applyPreset($pdo, 'generic', false);
-            } else {
-                self::seedDefaultUsersIfEmpty($pdo);
+            if (!self::$skipDemoSeed) {
+                $hasAnyBrand = (int) $pdo->query('SELECT COUNT(*) FROM brand_guidelines')->fetchColumn() > 0;
+                if (!$hasAnyBrand) {
+                    self::applyPreset($pdo, 'generic', false);
+                } else {
+                    self::seedDefaultUsersIfEmpty($pdo);
 
-                // Backfill default password hash ('admin123') on existing users if missing
-                $defaultHash = password_hash('admin123', PASSWORD_DEFAULT);
-                $uRows = $pdo->query("SELECT id, password_hash FROM users")->fetchAll();
-                $uUpd = $pdo->prepare('UPDATE users SET password_hash = ? WHERE id = ?');
-                foreach ($uRows as $ur) {
-                    if (trim((string) ($ur['password_hash'] ?? '')) === '') {
-                        $uUpd->execute([$defaultHash, (int) $ur['id']]);
+                    // Backfill default password hash ('admin123') on existing users if missing
+                    $defaultHash = password_hash('admin123', PASSWORD_DEFAULT);
+                    $uRows = $pdo->query("SELECT id, password_hash FROM users")->fetchAll();
+                    $uUpd = $pdo->prepare('UPDATE users SET password_hash = ? WHERE id = ?');
+                    foreach ($uRows as $ur) {
+                        if (trim((string) ($ur['password_hash'] ?? '')) === '') {
+                            $uUpd->execute([$defaultHash, (int) $ur['id']]);
+                        }
                     }
-                }
 
-                // Backfill realistic Leads, SPK & Conversion Rate on existing insights if 0
-                self::seedSampleMonthlyInsightsIfEmpty($pdo);
-                $insRows = $pdo->query('SELECT id, funnel_stage, link_clicks, leads_count, spk_count FROM content_insights')->fetchAll();
-                $insUpd = $pdo->prepare('UPDATE content_insights SET leads_count = ?, spk_count = ?, conversion_rate = ? WHERE id = ?');
-                foreach ($insRows as $idx => $ir) {
-                    $curLeads = (int) ($ir['leads_count'] ?? 0);
-                    $curSpk = (int) ($ir['spk_count'] ?? 0);
-                    if ($curLeads === 0 && $curSpk === 0) {
-                        $clicks = max(10, (int) ($ir['link_clicks'] ?? 80));
-                        $isBofu = stripos((string) $ir['funnel_stage'], 'bofu') !== false || stripos((string) $ir['funnel_stage'], 'conver') !== false;
-                        $isMofu = stripos((string) $ir['funnel_stage'], 'mofu') !== false || stripos((string) $ir['funnel_stage'], 'consider') !== false;
-                        $leadMult = $isBofu ? 0.095 : ($isMofu ? 0.068 : 0.042);
-                        $spkMult = $isBofu ? 0.28 : ($isMofu ? 0.19 : 0.12);
+                    // Backfill realistic Leads, SPK & Conversion Rate on existing insights if 0
+                    self::seedSampleMonthlyInsightsIfEmpty($pdo);
+                    $insRows = $pdo->query('SELECT id, funnel_stage, link_clicks, leads_count, spk_count FROM content_insights')->fetchAll();
+                    $insUpd = $pdo->prepare('UPDATE content_insights SET leads_count = ?, spk_count = ?, conversion_rate = ? WHERE id = ?');
+                    foreach ($insRows as $idx => $ir) {
+                        $curLeads = (int) ($ir['leads_count'] ?? 0);
+                        $curSpk = (int) ($ir['spk_count'] ?? 0);
+                        if ($curLeads === 0 && $curSpk === 0) {
+                            $clicks = max(10, (int) ($ir['link_clicks'] ?? 80));
+                            $isBofu = stripos((string) $ir['funnel_stage'], 'bofu') !== false || stripos((string) $ir['funnel_stage'], 'conver') !== false;
+                            $isMofu = stripos((string) $ir['funnel_stage'], 'mofu') !== false || stripos((string) $ir['funnel_stage'], 'consider') !== false;
+                            $leadMult = $isBofu ? 0.095 : ($isMofu ? 0.068 : 0.042);
+                            $spkMult = $isBofu ? 0.28 : ($isMofu ? 0.19 : 0.12);
 
-                        $leads = max(3, (int) round($clicks * $leadMult) + ($idx % 3));
-                        $spk = max(1, (int) round($leads * $spkMult));
-                        $cvr = self::calcConversionRate($leads, $spk);
-                        $insUpd->execute([$leads, $spk, $cvr, (int) $ir['id']]);
+                            $leads = max(3, (int) round($clicks * $leadMult) + ($idx % 3));
+                            $spk = max(1, (int) round($leads * $spkMult));
+                            $cvr = self::calcConversionRate($leads, $spk);
+                            $insUpd->execute([$leads, $spk, $cvr, (int) $ir['id']]);
+                        }
                     }
-                }
 
-                self::seedSampleAssetsIfEmpty($pdo);
-                self::seedSampleScheduledPostsIfEmpty($pdo);
+                    self::seedSampleAssetsIfEmpty($pdo);
+                    self::seedSampleScheduledPostsIfEmpty($pdo);
+                }
             }
             self::setSettingWithPdo($pdo, 'INITIALIZED_V8', '1');
         }

@@ -5,11 +5,11 @@ declare(strict_types=1);
 date_default_timezone_set('Asia/Jakarta');
 
 require_once __DIR__ . '/app/Env.php';
-require_once __DIR__ . '/app/Database.php';
+require_once __DIR__ . '/app/MasterDatabase.php';
 require_once __DIR__ . '/app/Auth.php';
 
 use App\Auth;
-use App\Database;
+use App\MasterDatabase;
 
 Auth::startSession();
 
@@ -24,13 +24,13 @@ if (Auth::isLoggedIn()) {
     exit;
 }
 
-$pdo = Database::connection();
-$ws = Database::getWorkspaceProfile();
-$wsName = $ws['workspace_name'] ?: 'Branchly';
-$wsTagline = $ws['workspace_tagline'] ?: 'Multi-Location Content & Asset Hub';
-$wsLogo = trim((string) ($ws['app_logo_url'] ?? ''));
-
-$demoUsers = $pdo->query("SELECT full_name, email, role FROM users WHERE LOWER(status) = 'active' ORDER BY id ASC LIMIT 4")->fetchAll();
+$platform = MasterDatabase::getPlatformProfile();
+$wsName = $platform['platform_name'] ?: 'Branchly';
+$wsTagline = $platform['platform_tagline'] ?: 'AI Multi-Brand Content, Asset Bank & Auto-Post Hub';
+$wsLogo = trim((string) ($platform['platform_logo_url'] ?? ''));
+$orderContact = trim((string) ($platform['platform_order_contact'] ?? ''));
+$licenseError = trim((string) ($_GET['license_error'] ?? ''));
+$resetToken = trim((string) ($_GET['reset_token'] ?? ''));
 $ringSizes = [300, 372, 452, 542, 644, 758, 884, 1000];
 ?>
 <!DOCTYPE html>
@@ -56,13 +56,6 @@ $ringSizes = [300, 372, 452, 542, 644, 758, 884, 1000];
       </g>
     </symbol>
 
-    <symbol id="floo-user" viewBox="0 0 24 24">
-      <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.5">
-        <circle cx="12" cy="8" r="4" />
-        <path d="M4 20c1.8-3.4 4.7-5 8-5s6.2 1.6 8 5" />
-      </g>
-    </symbol>
-
     <symbol id="floo-lock" viewBox="0 0 24 24">
       <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.5">
         <path d="M8 22H16C18.8284 22 20.2426 22 21.1213 21.1213C22 20.2426 22 18.8284 22 16C22 13.1716 22 11.7574 21.1213 10.8787C20.2426 10 18.8284 10 16 10H8C5.17157 10 3.75736 10 2.87868 10.8787C2 11.7574 2 13.1716 2 16C2 18.8284 2 20.2426 2.87868 21.1213C3.75736 22 5.17157 22 8 22Z" />
@@ -79,17 +72,6 @@ $ringSizes = [300, 372, 452, 542, 644, 758, 884, 1000];
 
     <symbol id="floo-arrow" viewBox="0 0 24 24">
       <path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 12H20M14 18L20 12L14 6" />
-    </symbol>
-
-    <symbol id="floo-google" viewBox="0 0 24 24">
-      <path fill="#4285F4" d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.9h5.4a4.6 4.6 0 0 1-2 3v2.6h3.3c1.9-1.8 2.9-4.4 2.9-7.5Z" />
-      <path fill="#34A853" d="M12 22c2.7 0 5-.9 6.7-2.4l-3.3-2.6c-.9.6-2.1 1-3.4 1a5.9 5.9 0 0 1-5.5-4.1H3.1v2.7A10 10 0 0 0 12 22Z" />
-      <path fill="#FBBC05" d="M6.5 13.9a6 6 0 0 1 0-3.8V7.4H3.1a10 10 0 0 0 0 9.2l3.4-2.7Z" />
-      <path fill="#EA4335" d="M12 6c1.5 0 2.8.5 3.9 1.5l2.9-2.9A9.8 9.8 0 0 0 3.1 7.4l3.4 2.7A5.9 5.9 0 0 1 12 6Z" />
-    </symbol>
-
-    <symbol id="floo-facebook" viewBox="0 0 512 512">
-      <path fill="#1877F2" d="M504 256C504 119 393 8 256 8S8 119 8 256c0 123.78 90.69 226.38 209.25 245V327.69h-63V256h63v-54.64c0-62.15 37-96.48 93.67-96.48 27.14 0 55.52 4.84 55.52 4.84v61h-31.28c-30.8 0-40.41 19.12-40.41 38.73V256h68.78l-11 71.69h-57.78V501C413.31 482.38 504 379.78 504 256z" />
     </symbol>
   </svg>
 
@@ -141,9 +123,14 @@ $ringSizes = [300, 372, 452, 542, 644, 758, 884, 1000];
       <?php endif; ?>
       <span><?= htmlspecialchars($wsName, ENT_QUOTES, 'UTF-8') ?></span>
     </a>
+
+    <a href="activate.php" class="join" style="text-decoration:none;">
+      <span class="join-lbl">Aktivasi Serial</span>
+      <span style="padding:3px 9px;border-radius:999px;background:#0b0b0f;color:#fff;font-size:11.5px;">Baru</span>
+    </a>
   </header>
 
-  <!-- Sign-in / Register Form -->
+  <!-- Sign-in Form -->
   <main class="col">
     <?php if ($wsLogo !== ''): ?>
       <img src="<?= htmlspecialchars($wsLogo, ENT_QUOTES, 'UTF-8') ?>" alt="<?= htmlspecialchars($wsName, ENT_QUOTES, 'UTF-8') ?>" class="mark rise" style="object-fit:cover;">
@@ -158,29 +145,54 @@ $ringSizes = [300, 372, 452, 542, 644, 758, 884, 1000];
       </svg>
     <?php endif; ?>
 
-    <h1 class="rise" id="authHeading">Welcome back.</h1>
-    <p class="sub rise" id="authSub"><?= htmlspecialchars($wsTagline, ENT_QUOTES, 'UTF-8') ?></p>
+    <h1 class="rise" id="authHeading"><?= $resetToken !== '' ? 'Reset Password.' : 'Welcome back.' ?></h1>
+    <p class="sub rise" id="authSub"><?= $resetToken !== '' ? 'Masukkan password baru minimal 8 karakter.' : htmlspecialchars($wsTagline, ENT_QUOTES, 'UTF-8') ?></p>
 
-    <div id="authAlert" class="floo-alert" role="alert"></div>
+    <div id="authAlert" class="floo-alert<?= $licenseError !== '' ? ' is-error' : '' ?>" role="alert"><?= $licenseError !== '' ? htmlspecialchars($licenseError, ENT_QUOTES, 'UTF-8') : '' ?></div>
 
+    <?php if ($resetToken !== ''): ?>
+      <form id="resetForm" onsubmit="submitResetPassword(event)" style="display:flex;flex-direction:column;">
+        <input type="hidden" id="inpResetToken" value="<?= htmlspecialchars($resetToken, ENT_QUOTES, 'UTF-8') ?>">
+        <label class="field rise">
+          <svg class="ic" viewBox="0 0 24 24"><use href="#floo-lock" /></svg>
+          <input type="password" id="inpResetPass1" placeholder="Password baru (min. 8 karakter)" required minlength="8" autocomplete="new-password" autofocus>
+        </label>
+        <label class="field rise">
+          <svg class="ic" viewBox="0 0 24 24"><use href="#floo-lock" /></svg>
+          <input type="password" id="inpResetPass2" placeholder="Konfirmasi password baru" required minlength="8" autocomplete="new-password">
+        </label>
+        <button id="btnResetSubmit" class="primary rise" type="submit">
+          <span id="lblResetBtn">Simpan Password Baru</span>
+          <svg viewBox="0 0 24 24"><use href="#floo-arrow" /></svg>
+        </button>
+        <p style="margin:12px 0 0;text-align:center;font-size:12.5px;">
+          <a href="login.php" style="color:#3650ad;font-weight:600;text-decoration:none;">← Kembali ke Sign In</a>
+        </p>
+      </form>
+    <?php else: ?>
     <form id="authForm" onsubmit="submitAuthForm(event)" style="display:flex;flex-direction:column;">
-      <label class="field rise" id="wrapFullName" style="display:none;">
-        <svg class="ic" viewBox="0 0 24 24"><use href="#floo-user" /></svg>
-        <input type="text" id="inpAuthName" placeholder="Full name" autocomplete="name">
-      </label>
-
       <label class="field rise">
         <svg class="ic" viewBox="0 0 24 24"><use href="#floo-mail" /></svg>
         <input type="email" id="inpAuthEmail" placeholder="Email address" required autocomplete="email" autofocus>
       </label>
 
-      <label class="field rise">
+      <label class="field rise" id="wrapPasswordField">
         <svg class="ic" viewBox="0 0 24 24"><use href="#floo-lock" /></svg>
         <input type="password" id="inpAuthPassword" placeholder="Password" required autocomplete="current-password">
         <button type="button" class="eye-btn" onclick="togglePasswordVisibility()" aria-label="Show or hide password">
           <svg class="ic eye" viewBox="0 0 24 24"><use href="#floo-eye" /></svg>
         </button>
       </label>
+
+      <label class="field" id="wrapRenewSerial" style="display:none;">
+        <svg class="ic" viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="4.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+        <input type="text" id="inpRenewSerial" placeholder="Serial Number Baru (BRCH-XXXX-XXXX-XXXX)" style="text-transform:uppercase;font-weight:700;letter-spacing:0.05em;">
+      </label>
+
+      <div id="wrapForgotRow" style="display:flex;justify-content:space-between;align-items:center;margin:-4px 0 14px;font-size:12.5px;">
+        <a href="#forgot" onclick="setAuthMode(authMode === 'forgot' ? 'login' : 'forgot');return false;" id="lnkForgot" style="color:#525866;font-weight:600;text-decoration:none;">Lupa password?</a>
+        <a href="#renew" onclick="setAuthMode(authMode === 'renew' ? 'login' : 'renew');return false;" id="lnkRenew" style="color:#3650ad;font-weight:600;text-decoration:none;">Perpanjang Lisensi?</a>
+      </div>
 
       <button
         id="btnAuthSubmit"
@@ -193,21 +205,34 @@ $ringSizes = [300, 372, 452, 542, 644, 758, 884, 1000];
         <svg viewBox="0 0 24 24"><use href="#floo-arrow" /></svg>
       </button>
     </form>
+    <?php endif; ?>
+
+    <div class="or rise"><i></i><span>Pelanggan Baru?</span><i></i></div>
+
+    <a href="activate.php" class="soc rise" style="width:100%;text-decoration:none;">
+      <span>🔑 Punya Serial Number? Aktivasi Workspace →</span>
+    </a>
+
+    <?php if ($orderContact !== ''): ?>
+      <p style="margin:12px 0 0;text-align:center;font-size:12.5px;color:#64748b;">
+        Belum punya serial number?
+        <a href="<?= htmlspecialchars($orderContact, ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener" style="color:#3650ad;font-weight:600;text-decoration:none;">Order di sini</a>
+      </p>
+    <?php endif; ?>
   </main>
 
   <!-- Footer -->
   <footer class="foot">
     <span><?= htmlspecialchars($wsName, ENT_QUOTES, 'UTF-8') ?> — Multi-Brand Content, Asset Bank &amp; Auto-Post Hub</span>
     <nav>
-      <a href="#terms" onclick="event.preventDefault()">Terms</a>
-      <a href="#privacy" onclick="event.preventDefault()">Privacy</a>
+      <a href="landing.php">Fitur &amp; Harga</a>
+      <a href="activate.php">Aktivasi Serial</a>
+      <a href="owner.php">Owner Console</a>
     </nav>
   </footer>
 </div>
 
 <script>
-  let authMode = 'login';
-
   // Pointer parallax from pro-sign-in-animation
   (function initPortalParallax() {
     const portal = document.getElementById('flooPortal');
@@ -249,48 +274,84 @@ $ringSizes = [300, 372, 452, 542, 644, 758, 884, 1000];
     inp.focus();
   }
 
-  function toggleAuthMode(e) {
-    if (e) e.preventDefault();
-    clearAlert();
-    authMode = authMode === 'login' ? 'register' : 'login';
-    const isReg = authMode === 'register';
+  let authMode = 'login'; // login | forgot | renew
 
-    document.getElementById('wrapFullName').style.display = isReg ? 'flex' : 'none';
-    document.getElementById('inpAuthName').required = isReg;
-    document.getElementById('wrapForgotRow').style.display = isReg ? 'none' : 'flex';
-    document.getElementById('authHeading').textContent = isReg ? 'Create account.' : 'Welcome back.';
-    document.getElementById('lblAuthBtn').textContent = isReg ? 'Create account' : 'Sign in';
-    document.getElementById('lblToggleAction').textContent = isReg ? 'Sign in instead' : 'Create account';
+  function setAuthMode(mode) {
+    clearAlert();
+    authMode = mode;
+    const pwWrap = document.getElementById('wrapPasswordField');
+    const pwInp = document.getElementById('inpAuthPassword');
+    const renewWrap = document.getElementById('wrapRenewSerial');
+    const renewInp = document.getElementById('inpRenewSerial');
+    const heading = document.getElementById('authHeading');
+    const sub = document.getElementById('authSub');
+    const btnLbl = document.getElementById('lblAuthBtn');
+    const lnkForgot = document.getElementById('lnkForgot');
+    const lnkRenew = document.getElementById('lnkRenew');
+
+    if (mode === 'forgot') {
+      pwWrap.style.display = 'none';
+      pwInp.required = false;
+      renewWrap.style.display = 'none';
+      renewInp.required = false;
+      heading.textContent = 'Lupa Password?';
+      sub.textContent = 'Masukkan email akun Anda untuk membuat link reset password.';
+      btnLbl.textContent = 'Kirim Link Reset';
+      lnkForgot.textContent = '← Kembali Sign In';
+      lnkRenew.textContent = 'Perpanjang Lisensi?';
+    } else if (mode === 'renew') {
+      pwWrap.style.display = 'flex';
+      pwInp.required = true;
+      renewWrap.style.display = 'flex';
+      renewInp.required = true;
+      heading.textContent = 'Perpanjang Lisensi.';
+      sub.textContent = 'Masukkan email, password, dan Serial Number baru untuk mengaktifkan kembali workspace Anda.';
+      btnLbl.textContent = 'Perpanjang & Masuk';
+      lnkForgot.textContent = 'Lupa password?';
+      lnkRenew.textContent = '← Kembali Sign In';
+    } else {
+      pwWrap.style.display = 'flex';
+      pwInp.required = true;
+      renewWrap.style.display = 'none';
+      renewInp.required = false;
+      heading.textContent = 'Welcome back.';
+      sub.textContent = <?= json_encode($wsTagline) ?>;
+      btnLbl.textContent = 'Sign in';
+      lnkForgot.textContent = 'Lupa password?';
+      lnkRenew.textContent = 'Perpanjang Lisensi?';
+    }
   }
 
-  function showForgotPasswordHint(e) {
+  async function submitResetPassword(e) {
     e.preventDefault();
-    showAlert('Demo accounts use password "admin123". A Super Admin can also reset any user password in Admin Dashboard → Users & Access.', true);
-  }
-
-  function fillDemoAccount(email) {
-    if (authMode === 'register') toggleAuthMode();
-    document.getElementById('inpAuthEmail').value = email;
-    document.getElementById('inpAuthPassword').value = 'admin123';
-    document.getElementById('authForm').requestSubmit();
-  }
-
-  async function ssoSignIn(provider) {
     clearAlert();
-    const btn = document.getElementById('btnAuthSubmit');
+    const p1 = document.getElementById('inpResetPass1').value;
+    const p2 = document.getElementById('inpResetPass2').value;
+    if (p1 !== p2) {
+      showAlert('Konfirmasi password tidak cocok.');
+      return;
+    }
+    const btn = document.getElementById('btnResetSubmit');
+    const lbl = document.getElementById('lblResetBtn');
     btn.disabled = true;
+    lbl.textContent = 'Menyimpan...';
     try {
-      const res = await fetch('api.php?action=auth_sso', {
+      const res = await fetch('api.php?action=auth_reset_password', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ provider })
+        body: JSON.stringify({
+          token: document.getElementById('inpResetToken').value,
+          new_password: p1
+        })
       });
       const data = await res.json();
-      if (!res.ok || !data.ok) throw new Error(data.error || 'SSO sign-in failed');
-      window.location.href = 'index.php';
+      if (!res.ok || !data.ok) throw new Error(data.error || 'Reset password gagal');
+      showAlert(data.message, true);
+      setTimeout(() => { window.location.href = 'login.php'; }, 1200);
     } catch (err) {
       showAlert(err.message);
       btn.disabled = false;
+      lbl.textContent = 'Simpan Password Baru';
     }
   }
 
@@ -300,17 +361,48 @@ $ringSizes = [300, 372, 452, 542, 644, 758, 884, 1000];
     const btn = document.getElementById('btnAuthSubmit');
     const lbl = document.getElementById('lblAuthBtn');
     btn.disabled = true;
-    lbl.textContent = authMode === 'register' ? 'Creating account...' : 'Signing in...';
 
     try {
-      const action = authMode === 'register' ? 'auth_register' : 'auth_login';
+      const email = document.getElementById('inpAuthEmail').value.trim();
+      if (authMode === 'forgot') {
+        lbl.textContent = 'Memproses...';
+        const res = await fetch('api.php?action=auth_forgot_password', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || 'Gagal memproses reset');
+        showAlert(data.message, true);
+        btn.disabled = false;
+        lbl.textContent = 'Kirim Link Reset';
+        return;
+      }
+
+      if (authMode === 'renew') {
+        lbl.textContent = 'Memperpanjang...';
+        const res = await fetch('api.php?action=license_renew_by_login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email,
+            password: document.getElementById('inpAuthPassword').value,
+            serial_key: document.getElementById('inpRenewSerial').value.trim().toUpperCase()
+          })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || 'Perpanjangan gagal');
+        window.location.href = 'index.php';
+        return;
+      }
+
+      lbl.textContent = 'Signing in...';
       const payload = {
-        full_name: document.getElementById('inpAuthName').value.trim(),
-        email: document.getElementById('inpAuthEmail').value.trim(),
+        email,
         password: document.getElementById('inpAuthPassword').value
       };
 
-      const res = await fetch(`api.php?action=${action}`, {
+      const res = await fetch('api.php?action=auth_login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
@@ -323,7 +415,7 @@ $ringSizes = [300, 372, 452, 542, 644, 758, 884, 1000];
     } catch (err) {
       showAlert(err.message);
       btn.disabled = false;
-      lbl.textContent = authMode === 'register' ? 'Create account' : 'Sign in';
+      lbl.textContent = authMode === 'forgot' ? 'Kirim Link Reset' : (authMode === 'renew' ? 'Perpanjang & Masuk' : 'Sign in');
     }
   }
 </script>
