@@ -671,6 +671,11 @@ try {
 
     try {
         $activeTenant = TenantManager::bootSessionTenant();
+    } catch (\PDOException $dbErr) {
+        respondJson([
+            'ok' => false,
+            'error' => 'Database sementara sibuk. Silakan coba lagi.',
+        ], 503);
     } catch (Throwable $licenseErr) {
         Auth::logout();
         respondJson([
@@ -686,6 +691,10 @@ try {
     if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'POST') {
         $csrfHeader = (string) ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? $input['_csrf'] ?? $_POST['_csrf'] ?? '');
         Auth::verifyCsrfToken($csrfHeader);
+    }
+
+    if (PHP_SAPI !== 'cli' && session_status() === PHP_SESSION_ACTIVE) {
+        session_write_close();
     }
 
     switch ($action) {

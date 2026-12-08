@@ -18,6 +18,7 @@ final class Auth
                 || ((string) ($_SERVER['SERVER_PORT'] ?? '') === '443')
                 || strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https';
 
+            @ini_set('session.gc_maxlifetime', (string) (86400 * 7));
             session_name('BRANCHLY_SESS');
             session_set_cookie_params([
                 'lifetime' => 86400 * 7,
