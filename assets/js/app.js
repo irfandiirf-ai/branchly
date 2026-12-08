@@ -1973,7 +1973,7 @@ function renderContentKanbanMode(items) {
           <h2 style="margin:0;font-size:15px;font-weight:600;">${st.label}</h2>
           <span style="margin-left:auto;min-width:28px;border-radius:999px;background:var(--card);padding:2px 8px;text-align:center;font-size:12px;font-weight:700;box-shadow:inset 0 0 0 1px var(--border);">${colItems.length}</span>
         </div>
-        <div style="display:grid;gap:12px;align-content:start;flex:1;">
+        <div style="display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-content:start;flex:1;">
           ${cardsHtml}
         </div>
       </section>

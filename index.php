@@ -44,7 +44,7 @@ try {
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/css/app.css?v=8.9">
+  <link rel="stylesheet" href="assets/css/app.css?v=9.0">
 </head>
 <body>
 
@@ -442,11 +442,11 @@ try {
             </div>
           </div>
 
-          <div style="margin-bottom:16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;">
+          <div class="fy-filter-bar" style="margin-bottom:16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;">
             <div class="fy-seg-group fy-noscroll" id="dynamicBrandFilterBar" role="group" aria-label="Filter by Brand or Queue"></div>
 
-            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-              <select id="selBranchFilter" class="fy-input" style="height:40px;width:auto;border-radius:999px;background:var(--card);border:none;box-shadow:var(--fy-shadow);padding:0 16px;" onchange="renderContentHub()">
+            <div class="fy-filter-sub" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+              <select id="selBranchFilter" class="fy-input fy-filter-select" style="height:40px;width:auto;border-radius:999px;background:var(--card);border:none;box-shadow:var(--fy-shadow);padding:0 16px;" onchange="renderContentHub()">
                 <option value="">All Branches</option>
               </select>
 
@@ -516,9 +516,9 @@ try {
           </div>
 
           <!-- Month Picker & Platform / Branch Filter Bar -->
-          <div style="margin-bottom:16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;">
-            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-              <div style="display:inline-flex;align-items:center;gap:6px;background:var(--card);padding:4px 8px;border-radius:999px;box-shadow:var(--fy-shadow);">
+          <div class="fy-filter-bar" style="margin-bottom:16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;">
+            <div class="fy-filter-sub" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <div class="fy-month-pill" style="display:inline-flex;align-items:center;gap:6px;background:var(--card);padding:4px 8px;border-radius:999px;box-shadow:var(--fy-shadow);">
                 <button type="button" class="fy-circle-btn" style="width:32px;height:32px;background:var(--muted);" onclick="stepInsightsMonth(-1)" title="Previous Month">◀</button>
                 <input type="month" id="inpInsightsMonth" class="fy-input" style="height:34px;width:auto;border:none;background:transparent;padding:0 8px;font-weight:700;" onchange="renderInsightsView()">
                 <button type="button" class="fy-circle-btn" style="width:32px;height:32px;background:var(--muted);" onclick="stepInsightsMonth(1)" title="Next Month">▶</button>
@@ -531,7 +531,7 @@ try {
               </div>
             </div>
 
-            <select id="selInsightsBranch" class="fy-input" style="height:40px;width:auto;border-radius:999px;background:var(--card);border:none;box-shadow:var(--fy-shadow);padding:0 16px;" onchange="renderInsightsView()">
+            <select id="selInsightsBranch" class="fy-input fy-filter-select" style="height:40px;width:auto;border-radius:999px;background:var(--card);border:none;box-shadow:var(--fy-shadow);padding:0 16px;" onchange="renderInsightsView()">
               <option value="">All Branches</option>
             </select>
           </div>
@@ -779,9 +779,9 @@ try {
           <div id="gdriveStatusBanner" class="fy-card" style="margin-bottom:16px;padding:14px 20px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;background:var(--fy-soft);"></div>
 
           <!-- Asset Filter & Batch Selection Bar -->
-          <div style="margin-bottom:16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;">
-            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-              <label class="fy-chip" style="height:40px;cursor:pointer;">
+          <div class="fy-filter-bar" style="margin-bottom:16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;">
+            <div class="fy-filter-sub" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+              <label class="fy-chip fy-filter-chip" style="height:40px;cursor:pointer;">
                 <input type="checkbox" id="chkSelectAllAssets" onchange="toggleSelectAllAssets(this.checked)" style="accent-color:var(--fy-700);">
                 <span>Select All</span>
               </label>
@@ -795,14 +795,14 @@ try {
               </div>
             </div>
 
-            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-              <select id="selAssetBrandFilter" class="fy-input" style="height:40px;width:auto;border-radius:999px;background:var(--card);border:none;box-shadow:var(--fy-shadow);padding:0 14px;" onchange="renderAssetsView()">
+            <div class="fy-filter-sub" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <select id="selAssetBrandFilter" class="fy-input fy-filter-select" style="height:40px;width:auto;border-radius:999px;background:var(--card);border:none;box-shadow:var(--fy-shadow);padding:0 14px;" onchange="renderAssetsView()">
                 <option value="">All Brands</option>
               </select>
-              <select id="selAssetBranchFilter" class="fy-input" style="height:40px;width:auto;border-radius:999px;background:var(--card);border:none;box-shadow:var(--fy-shadow);padding:0 14px;" onchange="renderAssetsView()">
+              <select id="selAssetBranchFilter" class="fy-input fy-filter-select" style="height:40px;width:auto;border-radius:999px;background:var(--card);border:none;box-shadow:var(--fy-shadow);padding:0 14px;" onchange="renderAssetsView()">
                 <option value="">All Branches</option>
               </select>
-              <button type="button" id="btnBatchDeleteAssets" class="fy-btn-sm" style="display:none;height:38px;padding:0 14px;background:var(--fy-rose-bg);color:var(--fy-rose);" onclick="batchDeleteSelectedAssets()">🗑️ Delete Selected</button>
+              <button type="button" id="btnBatchDeleteAssets" class="fy-btn-sm fy-filter-btn" style="display:none;height:38px;padding:0 14px;background:var(--fy-rose-bg);color:var(--fy-rose);" onclick="batchDeleteSelectedAssets()">🗑️ Delete Selected</button>
             </div>
           </div>
 
@@ -847,7 +847,7 @@ try {
               <p class="fy-view-sub">Performa konten 1 bulan (IG &amp; TikTok), biaya Ads, CPE otomatis, Leaderboard 5 Besar CPE terkecil, dan 4 Creative terbaik.</p>
             </div>
             <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
-              <div style="display:inline-flex;align-items:center;gap:4px;background:var(--card);border-radius:999px;padding:4px 8px;box-shadow:var(--fy-shadow);">
+              <div class="fy-month-pill" style="display:inline-flex;align-items:center;gap:4px;background:var(--card);border-radius:999px;padding:4px 8px;box-shadow:var(--fy-shadow);">
                 <button type="button" class="fy-circle-btn" style="width:32px;height:32px;" onclick="stepCampaignMonth(-1)" title="Bulan Sebelumnya">‹</button>
                 <input type="month" id="inpCampaignMonth" class="fy-input" style="height:34px;border:none;background:transparent;padding:0 6px;font-weight:700;width:auto;" onchange="setCampaignMonth(this.value)">
                 <button type="button" class="fy-circle-btn" style="width:32px;height:32px;" onclick="stepCampaignMonth(1)" title="Bulan Berikutnya">›</button>
@@ -859,7 +859,7 @@ try {
                 <button type="button" class="fy-seg-btn" data-cplat="TikTok" onclick="setCampaignPlatform('TikTok')">TikTok</button>
               </div>
 
-              <select id="selCampaignBranchFilter" class="fy-input" style="height:40px;width:auto;border-radius:999px;background:var(--card);border:none;box-shadow:var(--fy-shadow);padding:0 14px;" onchange="renderCampaignView()">
+              <select id="selCampaignBranchFilter" class="fy-input fy-filter-select" style="height:40px;width:auto;border-radius:999px;background:var(--card);border:none;box-shadow:var(--fy-shadow);padding:0 14px;" onchange="renderCampaignView()">
                 <option value="">All Branches</option>
               </select>
 
@@ -1020,12 +1020,12 @@ try {
               <p class="fy-view-sub">Kalender jadwal tayang gabungan dari Auto Post &amp; Content Hub seluruh cabang.</p>
             </div>
             <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
-              <div style="display:inline-flex;align-items:center;gap:4px;background:var(--card);border-radius:999px;padding:4px 8px;box-shadow:var(--fy-shadow);">
+              <div class="fy-month-pill" style="display:inline-flex;align-items:center;gap:4px;background:var(--card);border-radius:999px;padding:4px 8px;box-shadow:var(--fy-shadow);">
                 <button type="button" class="fy-circle-btn" style="width:32px;height:32px;" onclick="stepCalendarMonth(-1)" title="Bulan Sebelumnya">‹</button>
                 <input type="month" id="inpCalendarMonth" class="fy-input" style="height:34px;border:none;background:transparent;padding:0 6px;font-weight:700;width:auto;" onchange="setCalendarMonth(this.value)">
                 <button type="button" class="fy-circle-btn" style="width:32px;height:32px;" onclick="stepCalendarMonth(1)" title="Bulan Berikutnya">›</button>
               </div>
-              <select id="selCalendarBranchFilter" class="fy-input" style="height:40px;width:auto;border-radius:999px;background:var(--card);border:none;box-shadow:var(--fy-shadow);padding:0 14px;" onchange="renderCalendarView()">
+              <select id="selCalendarBranchFilter" class="fy-input fy-filter-select" style="height:40px;width:auto;border-radius:999px;background:var(--card);border:none;box-shadow:var(--fy-shadow);padding:0 14px;" onchange="renderCalendarView()">
                 <option value="">All Branches</option>
               </select>
               <button type="button" class="fy-btn-pill fy-primary fy-focus" onclick="openAutopostModal()">+ Jadwalkan Post</button>
@@ -2385,6 +2385,6 @@ try {
 
 </div>
 
-<script src="assets/js/app.js?v=9.7"></script>
+<script src="assets/js/app.js?v=9.8"></script>
 </body>
 </html>
