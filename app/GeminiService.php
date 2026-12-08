@@ -54,13 +54,14 @@ final class GeminiService
         $sumberKonten = trim((string) ($row['sumber_konten'] ?? ''));
         $tujuanCta = trim((string) ($row['tujuan_cta'] ?? 'Learn More'));
         $tanggalTayang = trim((string) ($row['tanggal_tayang'] ?? date('Y-m-d')));
-        $utmLink = trim((string) ($row['utm_link_otomatis'] ?? ''));
-        if ($utmLink === '') {
-            $utmLink = Database::buildUtmLink(
-                (string) $branch['url_landing_page'],
-                (string) $branch['branch_id'],
-                $workspace['default_domain'] ?? 'https://example.com'
-            );
+        $rawWa = trim((string) ($branch['whatsapp_url'] ?? ''));
+        $waNumber = '';
+        if ($rawWa !== '') {
+            if (preg_match('/(?:wa\.me\/|phone=)(\d{6,20})/i', $rawWa, $m)) {
+                $waNumber = $m[1];
+            } else {
+                $waNumber = preg_replace('/\D+/', '', $rawWa) ?: $rawWa;
+            }
         }
 
         $workspaceName = $workspace['workspace_name'] ?? 'Brand Hub';
@@ -84,11 +85,11 @@ final class GeminiService
             "- Marketing Funnel Stage: {$funnelStage} — calibrate hook curiosity, depth of proof, and CTA urgency specifically for this stage of the buyer journey.",
             '',
             'REQUIREMENTS FOR `ig_caption`:',
-            '- Open with a compelling first-line Hook inspired by the Content Title ("' . $judulKonten . '") and tailored to the audience in ' . $branch['kota'] . '.',
-            '- Communicate the core value proposition clearly with clean paragraph spacing matching the brand persona.',
-            '- Naturally weave in at least 2 mandatory brand keywords.',
-            '- Close with a clear Call-To-Action (CTA) driving "' . $tujuanCta . '" at ' . $branch['nama_cabang'] . ', mention the Instagram handle (' . (($branch['ig_handle'] ?? '') ?: '-') . '), and INCLUDE the exact UTM tracking link verbatim.',
-            '- Place the specified Content Hashtags (' . ($combinedHashtags ?: '#BrandCampaign') . ') plus 2–4 relevant niche hashtags on the final line.',
+            '- Keep the caption CONCISE, REFINED, and EXCLUSIVE (maximum 2–3 short, punchy paragraphs, roughly 45–80 words excluding hashtags). Avoid wordy filler or overly long explanations—every sentence must feel curated and premium.',
+            '- Open with a sleek, compelling 1-line Hook inspired by the Content Title ("' . $judulKonten . '") tailored to ' . $branch['kota'] . '.',
+            '- Naturally weave in 1–2 mandatory brand keywords without sounding repetitive.',
+            '- Close with a crisp Call-To-Action (CTA) driving "' . $tujuanCta . '" at ' . $branch['nama_cabang'] . ', mention the Instagram handle (' . (($branch['ig_handle'] ?? '') ?: '-') . ')' . ($waNumber !== '' ? ', and invite audience to contact WhatsApp ' . $waNumber : '') . '. NEVER include any website URL, bio link, or UTM tracking link.',
+            '- Place 4–5 clean, relevant hashtags on the final line (' . ($combinedHashtags ?: '#BrandCampaign') . ').',
             '',
             'REQUIREMENTS FOR `tiktok_script`:',
             '- Structure the script into crisp production blocks aligned with "' . $pillarKonten . '" & "' . $funnelStage . '":',
@@ -96,7 +97,7 @@ final class GeminiService
             '  [VISUAL / SHOT LIST]: Second-by-second camera angles & b-roll sequence.',
             '  [VOICEOVER (VO)]: Natural spoken narration matching the brand voice.',
             '  [ON-SCREEN TEXT]: Punchy text overlays per beat.',
-            '  [CLOSING & CTA]: Final call-to-action pointing to link in bio / ' . $branch['nama_cabang'] . '.',
+            '  [CLOSING & CTA]: Final call-to-action directing viewers to ' . $branch['nama_cabang'] . ($waNumber !== '' ? ' via WhatsApp ' . $waNumber : '') . ' (no website/URL links).',
             '- NEVER merge the Instagram caption inside `tiktok_script` or vice versa.',
         ]);
 
@@ -117,7 +118,7 @@ final class GeminiService
             '- Source / Reference URL: ' . ($sumberKonten ?: '-'),
             '- Key Brief & Material Points: ' . $poinMateri,
             '- Target CTA: ' . $tujuanCta,
-            '- Mandatory UTM Link for IG Caption: ' . $utmLink,
+            '- Branch WhatsApp Contact (No URL/Link): ' . ($waNumber !== '' ? $waNumber : '-'),
             '- Target Hashtags: ' . ($combinedHashtags ?: '#Brand'),
             '- Output Copy Language: ' . $outputLanguage,
         ]);
@@ -140,7 +141,7 @@ final class GeminiService
                     'properties' => [
                         'ig_caption' => [
                             'type' => 'STRING',
-                            'description' => 'Complete Instagram caption: Hook, on-brand body copy aligned with Pillar & Funnel, CTA + verbatim UTM link, and target hashtags.',
+                            'description' => 'Concise, exclusive Instagram caption (45-80 words, 2-3 short paragraphs): sleek Hook, refined value proposition, crisp CTA + WhatsApp contact number (strictly no website URLs or links), and 4-5 hashtags.',
                         ],
                         'tiktok_script' => [
                             'type' => 'STRING',
