@@ -38,36 +38,45 @@ export const Component: React.FC<ProSignInProps> = ({
     const portal = portalRef.current;
     if (!portal) return;
 
-    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reducedMotion) return;
+    const skipParallax = window.matchMedia(
+      "(prefers-reduced-motion: reduce), (hover: none), (pointer: coarse)"
+    ).matches;
+    if (skipParallax) return;
 
-    let frame: number;
+    let frame = 0;
     let px = 0;
     let py = 0;
     let targetX = 0;
     let targetY = 0;
 
-    const handlePointerMove = (event: PointerEvent) => {
-      targetX = (event.clientX / window.innerWidth) * 2 - 1;
-      targetY = (event.clientY / window.innerHeight) * 2 - 1;
-    };
-
     const animate = () => {
       px += (targetX - px) * 0.05;
       py += (targetY - py) * 0.05;
 
-      portal.style.setProperty("--tx", `${px * -14}px`);
-      portal.style.setProperty("--ty", `${py * -10}px`);
+      portal.style.setProperty("--tx", `${(px * -14).toFixed(2)}px`);
+      portal.style.setProperty("--ty", `${(py * -10).toFixed(2)}px`);
 
-      frame = requestAnimationFrame(animate);
+      if (Math.abs(targetX - px) > 0.001 || Math.abs(targetY - py) > 0.001) {
+        frame = requestAnimationFrame(animate);
+      } else {
+        frame = 0;
+      }
     };
 
-    window.addEventListener("pointermove", handlePointerMove);
-    frame = requestAnimationFrame(animate);
+    const handlePointerMove = (event: PointerEvent) => {
+      if (event.pointerType && event.pointerType !== "mouse") return;
+      targetX = (event.clientX / window.innerWidth) * 2 - 1;
+      targetY = (event.clientY / window.innerHeight) * 2 - 1;
+      if (!frame) {
+        frame = requestAnimationFrame(animate);
+      }
+    };
+
+    window.addEventListener("pointermove", handlePointerMove, { passive: true });
 
     return () => {
       window.removeEventListener("pointermove", handlePointerMove);
-      cancelAnimationFrame(frame);
+      if (frame) cancelAnimationFrame(frame);
     };
   }, []);
 
@@ -139,6 +148,7 @@ export const Component: React.FC<ProSignInProps> = ({
 
         {ringSizes.map((radius, index) => {
           const length = 9 + (index % 3) * 5;
+          const offset = -((index * 37) % 100);
           return (
             <React.Fragment key={radius}>
               <circle className="base" cx="1000" cy="1000" r={radius} />
@@ -149,6 +159,7 @@ export const Component: React.FC<ProSignInProps> = ({
                 r={radius}
                 pathLength={100}
                 strokeDasharray={`${length} ${100 - length}`}
+                strokeDashoffset={offset}
                 style={
                   {
                     "--duration": `${38 + index * 12}s`,
@@ -224,7 +235,9 @@ export const Component: React.FC<ProSignInProps> = ({
           <button
             className="primary rise"
             type="submit"
-            onPointerEnter={() => setHovering(true)}
+            onPointerEnter={(e) => {
+              if (e.pointerType === "mouse") setHovering(true);
+            }}
             onPointerLeave={() => setHovering(false)}
           >
             Sign in

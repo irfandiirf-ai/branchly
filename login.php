@@ -45,7 +45,7 @@ $ringSizes = [300, 372, 452, 542, 644, 758, 884, 1000];
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/css/login.css?v=8.0">
+  <link rel="stylesheet" href="assets/css/login.css?v=8.2">
 </head>
 <body>
 
@@ -96,6 +96,7 @@ $ringSizes = [300, 372, 452, 542, 644, 758, 884, 1000];
     <?php foreach ($ringSizes as $index => $radius):
         $length = 9 + ($index % 3) * 5;
         $rest = 100 - $length;
+        $offset = -(($index * 37) % 100);
         $dur = 38 + $index * 12;
         $delay = round(-$index * 7.3, 2);
         $revClass = ($index % 2 === 1) ? 'reverse' : '';
@@ -108,6 +109,7 @@ $ringSizes = [300, 372, 452, 542, 644, 758, 884, 1000];
         r="<?= $radius ?>"
         pathLength="100"
         stroke-dasharray="<?= $length ?> <?= $rest ?>"
+        stroke-dashoffset="<?= $offset ?>"
         style="--duration: <?= $dur ?>s; animation-delay: <?= $delay ?>s;"
       />
     <?php endforeach; ?>
@@ -201,7 +203,7 @@ $ringSizes = [300, 372, 452, 542, 644, 758, 884, 1000];
         id="btnAuthSubmit"
         class="primary rise"
         type="submit"
-        onpointerenter="document.getElementById('flooPortal').classList.add('is-hovering')"
+        onpointerenter="if(event.pointerType==='mouse')document.getElementById('flooPortal').classList.add('is-hovering')"
         onpointerleave="document.getElementById('flooPortal').classList.remove('is-hovering')"
       >
         <span id="lblAuthBtn">Sign in</span>
@@ -238,27 +240,35 @@ $ringSizes = [300, 372, 452, 542, 644, 758, 884, 1000];
 </div>
 
 <script>
-  // Pointer parallax from pro-sign-in-animation
+  // Pointer parallax from pro-sign-in-animation (mouse/fine pointer only, idle-aware)
   (function initPortalParallax() {
     const portal = document.getElementById('flooPortal');
     if (!portal) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce), (hover: none), (pointer: coarse)').matches) return;
 
-    let px = 0, py = 0, targetX = 0, targetY = 0;
-
-    window.addEventListener('pointermove', (event) => {
-      targetX = (event.clientX / window.innerWidth) * 2 - 1;
-      targetY = (event.clientY / window.innerHeight) * 2 - 1;
-    });
+    let px = 0, py = 0, targetX = 0, targetY = 0, rafId = 0;
 
     function animate() {
       px += (targetX - px) * 0.05;
       py += (targetY - py) * 0.05;
       portal.style.setProperty('--tx', `${(px * -14).toFixed(2)}px`);
       portal.style.setProperty('--ty', `${(py * -10).toFixed(2)}px`);
-      requestAnimationFrame(animate);
+
+      if (Math.abs(targetX - px) > 0.001 || Math.abs(targetY - py) > 0.001) {
+        rafId = requestAnimationFrame(animate);
+      } else {
+        rafId = 0;
+      }
     }
-    requestAnimationFrame(animate);
+
+    window.addEventListener('pointermove', (event) => {
+      if (event.pointerType && event.pointerType !== 'mouse') return;
+      targetX = (event.clientX / window.innerWidth) * 2 - 1;
+      targetY = (event.clientY / window.innerHeight) * 2 - 1;
+      if (!rafId) {
+        rafId = requestAnimationFrame(animate);
+      }
+    }, { passive: true });
   })();
 
   function showAlert(msg, isOk = false) {

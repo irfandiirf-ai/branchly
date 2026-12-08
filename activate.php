@@ -37,7 +37,7 @@ $ringSizes = [300, 372, 452, 542, 644, 758, 884, 1000];
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/css/login.css?v=8.0">
+  <link rel="stylesheet" href="assets/css/login.css?v=8.2">
   <style>
     .floo-signin .col {
       max-width: 440px;
@@ -179,6 +179,7 @@ $ringSizes = [300, 372, 452, 542, 644, 758, 884, 1000];
     <?php foreach ($ringSizes as $index => $radius):
         $length = 9 + ($index % 3) * 5;
         $rest = 100 - $length;
+        $offset = -(($index * 37) % 100);
         $dur = 38 + $index * 12;
         $delay = round(-$index * 7.3, 2);
         $revClass = ($index % 2 === 1) ? 'reverse' : '';
@@ -191,6 +192,7 @@ $ringSizes = [300, 372, 452, 542, 644, 758, 884, 1000];
         r="<?= $radius ?>"
         pathLength="100"
         stroke-dasharray="<?= $length ?> <?= $rest ?>"
+        stroke-dashoffset="<?= $offset ?>"
         style="--duration: <?= $dur ?>s; animation-delay: <?= $delay ?>s;"
       />
     <?php endforeach; ?>

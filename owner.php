@@ -39,7 +39,7 @@ $ringSizes = [300, 372, 452, 542, 644, 758, 884, 1000];
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <?php if (!$isOwner): ?>
-  <link rel="stylesheet" href="assets/css/login.css?v=8.0">
+  <link rel="stylesheet" href="assets/css/login.css?v=8.2">
 </head>
 <body>
 <div id="flooPortal" class="floo-signin">
@@ -74,12 +74,13 @@ $ringSizes = [300, 372, 452, 542, 644, 758, 884, 1000];
     <?php foreach ($ringSizes as $index => $radius):
         $length = 9 + ($index % 3) * 5;
         $rest = 100 - $length;
+        $offset = -(($index * 37) % 100);
         $dur = 38 + $index * 12;
         $delay = round(-$index * 7.3, 2);
         $revClass = ($index % 2 === 1) ? 'reverse' : '';
     ?>
       <circle class="base" cx="1000" cy="1000" r="<?= $radius ?>" />
-      <circle class="arc <?= $revClass ?>" cx="1000" cy="1000" r="<?= $radius ?>" pathLength="100" stroke-dasharray="<?= $length ?> <?= $rest ?>" style="--duration: <?= $dur ?>s; animation-delay: <?= $delay ?>s;" />
+      <circle class="arc <?= $revClass ?>" cx="1000" cy="1000" r="<?= $radius ?>" pathLength="100" stroke-dasharray="<?= $length ?> <?= $rest ?>" stroke-dashoffset="<?= $offset ?>" style="--duration: <?= $dur ?>s; animation-delay: <?= $delay ?>s;" />
     <?php endforeach; ?>
   </svg>
 
