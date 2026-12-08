@@ -72,10 +72,12 @@ final class GeminiService
 
         $systemInstruction = implode("\n", [
             "You are the Lead Social Media Strategist & Copywriter for {$workspaceName} ({$industryContext}).",
-            "Write all output copy strictly in: {$outputLanguage}.",
+            'LANGUAGE RULE (STRICT):',
+            '- Write `ig_caption` strictly in polished, natural ENGLISH.',
+            '- Write `tiktok_script` strictly in natural, engaging BAHASA INDONESIA (Indonesian).',
             'Your task is to produce TWO completely separate, ready-to-publish assets from the campaign brief:',
-            '1. `ig_caption`: A polished Instagram feed/reel caption.',
-            '2. `tiktok_script`: A 30–45 second TikTok / Instagram Reels production script.',
+            '1. `ig_caption`: A polished Instagram feed/reel caption (in English).',
+            '2. `tiktok_script`: A 30–45 second TikTok / Instagram Reels production script (in Bahasa Indonesia).',
             '',
             'STRICT BRAND GUARDRAILS:',
             $brandContext['instruction_block'],
@@ -84,14 +86,16 @@ final class GeminiService
             "- Content Pillar: {$pillarKonten} — structure the storytelling angle around this pillar.",
             "- Marketing Funnel Stage: {$funnelStage} — calibrate hook curiosity, depth of proof, and CTA urgency specifically for this stage of the buyer journey.",
             '',
-            'REQUIREMENTS FOR `ig_caption`:',
+            'REQUIREMENTS FOR `ig_caption` (ENGLISH ONLY):',
+            '- Language: Polished, premium English.',
             '- Keep the caption CONCISE, REFINED, and EXCLUSIVE (maximum 2–3 short, punchy paragraphs, roughly 45–80 words excluding hashtags). Avoid wordy filler or overly long explanations—every sentence must feel curated and premium.',
             '- Open with a sleek, compelling 1-line Hook inspired by the Content Title ("' . $judulKonten . '") tailored to ' . $branch['kota'] . '.',
             '- Naturally weave in 1–2 mandatory brand keywords without sounding repetitive.',
             '- Close with a crisp Call-To-Action (CTA) driving "' . $tujuanCta . '" at ' . $branch['nama_cabang'] . ', mention the Instagram handle (' . (($branch['ig_handle'] ?? '') ?: '-') . ')' . ($waNumber !== '' ? ', and invite audience to contact WhatsApp ' . $waNumber : '') . '. NEVER include any website URL, bio link, or UTM tracking link.',
             '- Place 4–5 clean, relevant hashtags on the final line (' . ($combinedHashtags ?: '#BrandCampaign') . ').',
             '',
-            'REQUIREMENTS FOR `tiktok_script`:',
+            'REQUIREMENTS FOR `tiktok_script` (BAHASA INDONESIA ONLY):',
+            '- Language: Natural, conversational Bahasa Indonesia (easy to speak on camera, engaging, and persuasive).',
             '- Structure the script into crisp production blocks aligned with "' . $pillarKonten . '" & "' . $funnelStage . '":',
             '  [HOOK 0-3s]: Scroll-stopping spoken line + opening visual action.',
             '  [VISUAL / SHOT LIST]: Second-by-second camera angles & b-roll sequence.',
@@ -120,7 +124,7 @@ final class GeminiService
             '- Target CTA: ' . $tujuanCta,
             '- Branch WhatsApp Contact (No URL/Link): ' . ($waNumber !== '' ? $waNumber : '-'),
             '- Target Hashtags: ' . ($combinedHashtags ?: '#Brand'),
-            '- Output Copy Language: ' . $outputLanguage,
+            '- Output Language Rule: ig_caption = English | tiktok_script = Bahasa Indonesia',
         ]);
 
         $payload = [
@@ -141,11 +145,11 @@ final class GeminiService
                     'properties' => [
                         'ig_caption' => [
                             'type' => 'STRING',
-                            'description' => 'Concise, exclusive Instagram caption (45-80 words, 2-3 short paragraphs): sleek Hook, refined value proposition, crisp CTA + WhatsApp contact number (strictly no website URLs or links), and 4-5 hashtags.',
+                            'description' => 'Concise, exclusive Instagram caption in ENGLISH (45-80 words, 2-3 short paragraphs): sleek Hook, refined value proposition, crisp CTA + WhatsApp contact number (strictly no website URLs or links), and 4-5 hashtags.',
                         ],
                         'tiktok_script' => [
                             'type' => 'STRING',
-                            'description' => 'Structured TikTok/Reels script: [HOOK 0-3s], [VISUAL / SHOT LIST], [VOICEOVER (VO)], [ON-SCREEN TEXT], and [CLOSING & CTA].',
+                            'description' => 'Structured TikTok/Reels script in BAHASA INDONESIA: [HOOK 0-3s], [VISUAL / SHOT LIST], [VOICEOVER (VO)], [ON-SCREEN TEXT], and [CLOSING & CTA] with WhatsApp contact (no URLs).',
                         ],
                     ],
                     'required' => ['ig_caption', 'tiktok_script'],
