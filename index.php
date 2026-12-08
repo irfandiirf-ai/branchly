@@ -44,7 +44,7 @@ try {
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/css/app.css?v=8.7">
+  <link rel="stylesheet" href="assets/css/app.css?v=8.9">
 </head>
 <body>
 
@@ -210,7 +210,7 @@ try {
           <span id="lblLiveDateTime"></span>
         </div>
 
-        <div style="margin-left:auto;display:flex;align-items:center;gap:10px;">
+        <div class="fy-topbar-actions" style="margin-left:auto;display:flex;align-items:center;gap:10px;">
           <button type="button" class="fy-chip fy-focus" onclick="openQuickRenameModal()" title="Edit Custom Application Name & Logo" style="display:none;" id="btnTopRenameApp">
             <span>✎ Rename App</span>
           </button>
@@ -292,60 +292,60 @@ try {
           </div>
 
           <div class="fy-grid">
-            <article class="fy-card fy-hero fy-lift" style="grid-area:s1;--stagger:0;display:flex;flex-direction:column;min-height:156px;">
-              <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;">
+            <article class="fy-card fy-stat-card fy-hero fy-lift" style="grid-area:s1;--stagger:0;display:flex;flex-direction:column;min-height:156px;">
+              <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">
                 <h2 style="margin:0;font-size:16px;font-weight:500;">Total Briefs</h2>
                 <button type="button" class="fy-stat-arrow fy-focus" onclick="switchView('content')" aria-label="Open Content Hub">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>
                 </button>
               </div>
-              <p style="margin:auto 0 8px;padding-top:12px;font-size:46px;font-weight:600;line-height:1;letter-spacing:-0.04em;" id="statTotal">0</p>
-              <p style="margin:0;font-size:12.5px;color:#b9e6cb;display:flex;align-items:center;gap:7px;">
-                <span style="display:inline-flex;align-items:center;padding:1px 6px;border-radius:5px;font-size:10.5px;box-shadow:inset 0 0 0 1px currentColor;" id="statTotalBranchesTag">0 Branches</span>
+              <p class="fy-stat-val" style="margin:auto 0 8px;padding-top:12px;font-size:46px;font-weight:600;line-height:1;letter-spacing:-0.04em;" id="statTotal">0</p>
+              <p class="fy-stat-sub" style="margin:0;font-size:12.5px;color:#b9e6cb;display:flex;flex-wrap:wrap;align-items:center;gap:4px 7px;">
+                <span style="display:inline-flex;align-items:center;padding:1px 6px;border-radius:5px;font-size:10.5px;white-space:nowrap;box-shadow:inset 0 0 0 1px currentColor;" id="statTotalBranchesTag">0 Branches</span>
                 <span id="statTotalBrandsSub">Across active brands</span>
               </p>
             </article>
 
-            <article class="fy-card fy-lift" style="grid-area:s2;--stagger:1;display:flex;flex-direction:column;min-height:156px;">
-              <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;">
+            <article class="fy-card fy-stat-card fy-lift" style="grid-area:s2;--stagger:1;display:flex;flex-direction:column;min-height:156px;">
+              <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">
                 <h2 style="margin:0;font-size:16px;font-weight:500;">Shipped &amp; Ready</h2>
                 <button type="button" class="fy-stat-arrow fy-focus" onclick="filterAndOpenContent('all')" aria-label="View Approved Content">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>
                 </button>
               </div>
-              <p style="margin:auto 0 8px;padding-top:12px;font-size:46px;font-weight:600;line-height:1;letter-spacing:-0.04em;" id="statEnded">0</p>
-              <p style="margin:0;font-size:12.5px;color:var(--muted-foreground);">Approved &amp; Published posts</p>
+              <p class="fy-stat-val" style="margin:auto 0 8px;padding-top:12px;font-size:46px;font-weight:600;line-height:1;letter-spacing:-0.04em;" id="statEnded">0</p>
+              <p class="fy-stat-sub" style="margin:0;font-size:12.5px;color:var(--muted-foreground);">Approved &amp; Published posts</p>
             </article>
 
-            <article class="fy-card fy-lift" style="grid-area:s3;--stagger:2;display:flex;flex-direction:column;min-height:156px;">
-              <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;">
+            <article class="fy-card fy-stat-card fy-lift" style="grid-area:s3;--stagger:2;display:flex;flex-direction:column;min-height:156px;">
+              <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">
                 <h2 style="margin:0;font-size:16px;font-weight:500;">AI Drafts</h2>
                 <button type="button" class="fy-stat-arrow fy-focus" onclick="filterAndOpenContent('all')" aria-label="Review Drafts">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>
                 </button>
               </div>
-              <p style="margin:auto 0 8px;padding-top:12px;font-size:46px;font-weight:600;line-height:1;letter-spacing:-0.04em;" id="statRunning">0</p>
-              <p style="margin:0;font-size:12.5px;color:var(--muted-foreground);">IG Captions &amp; TikTok scripts ready</p>
+              <p class="fy-stat-val" style="margin:auto 0 8px;padding-top:12px;font-size:46px;font-weight:600;line-height:1;letter-spacing:-0.04em;" id="statRunning">0</p>
+              <p class="fy-stat-sub" style="margin:0;font-size:12.5px;color:var(--muted-foreground);">IG Captions &amp; TikTok scripts ready</p>
             </article>
 
-            <article class="fy-card fy-lift" style="grid-area:s4;--stagger:3;display:flex;flex-direction:column;min-height:156px;">
-              <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;">
+            <article class="fy-card fy-stat-card fy-lift" style="grid-area:s4;--stagger:3;display:flex;flex-direction:column;min-height:156px;">
+              <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">
                 <h2 style="margin:0;font-size:16px;font-weight:500;">Queued for AI</h2>
                 <button type="button" class="fy-stat-arrow fy-focus" onclick="filterAndOpenContent('Generate')" aria-label="Open AI Queue">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>
                 </button>
               </div>
-              <p style="margin:auto 0 8px;padding-top:12px;font-size:46px;font-weight:600;line-height:1;letter-spacing:-0.04em;" id="statPending">0</p>
-              <p style="margin:0;font-size:12.5px;color:var(--fy-text);font-weight:500;">Awaiting Gemini generation</p>
+              <p class="fy-stat-val" style="margin:auto 0 8px;padding-top:12px;font-size:46px;font-weight:600;line-height:1;letter-spacing:-0.04em;" id="statPending">0</p>
+              <p class="fy-stat-sub" style="margin:0;font-size:12.5px;color:var(--fy-text);font-weight:500;">Awaiting Gemini generation</p>
             </article>
 
-            <section class="fy-card" id="barsCardEl" style="grid-area:an;--stagger:4;display:flex;flex-direction:column;">
+            <section class="fy-card" id="barsCardEl" style="grid-area:an;--stagger:4;display:flex;flex-direction:column;overflow:hidden;">
               <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
                 <h2 class="fy-card-h2">Branch Content Volume</h2>
-                <span style="font-size:12px;color:var(--fy-faint);" id="lblBarsLocationsCount">Active Branches</span>
+                <span style="font-size:12px;color:var(--fy-faint);white-space:nowrap;flex-shrink:0;" id="lblBarsLocationsCount">Active Branches</span>
               </div>
               <ol id="branchBarsList" style="list-style:none;padding:0;margin:22px 0 0;display:grid;min-height:168px;flex:1;gap:10px;"></ol>
-              <div id="barsTooltip" class="fy-stem" style="pointer-events:none;position:absolute;left:0;top:0;z-index:4;white-space:nowrap;border-radius:7px;background:var(--card);padding:3px 9px;font-size:11.5px;font-weight:700;box-shadow:0 0 0 1px var(--border),0 6px 16px -8px rgb(19 26 21 / 0.35);transition:transform 0.38s var(--e-out),opacity 0.25s ease;opacity:0;"></div>
+              <div id="barsTooltip" class="fy-stem" style="pointer-events:none;position:absolute;left:0;top:0;z-index:4;max-width:calc(100% - 16px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-radius:7px;background:var(--card);padding:3px 9px;font-size:11.5px;font-weight:700;box-shadow:0 0 0 1px var(--border),0 6px 16px -8px rgb(19 26 21 / 0.35);transition:transform 0.38s var(--e-out),opacity 0.25s ease;opacity:0;"></div>
             </section>
 
             <section class="fy-card" style="grid-area:re;--stagger:5;display:flex;flex-direction:column;">
@@ -587,9 +587,9 @@ try {
 
             <article class="fy-card fy-lift" style="--stagger:3;">
               <div style="font-size:13.5px;font-weight:500;color:var(--muted-foreground);">Closed SPK &amp; Conv. Rate</div>
-              <div style="display:flex;align-items:baseline;gap:10px;margin:8px 0 6px;">
+              <div style="display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 8px;margin:8px 0 6px;">
                 <span id="insKpiSpk" style="font-size:34px;font-weight:600;letter-spacing:-0.04em;line-height:1;">0</span>
-                <span id="insKpiCvr" class="fy-tag fy-tag-accent" style="font-size:13px;">0.00% CVR</span>
+                <span id="insKpiCvr" class="fy-tag fy-tag-accent" style="font-size:12px;">0.00% CVR</span>
               </div>
               <div id="insKpiSpkSub" style="font-size:12px;color:var(--fy-text);font-weight:600;">Lead → SPK Closing Rate</div>
             </article>
@@ -620,7 +620,7 @@ try {
                   <span style="display:inline-flex;align-items:center;gap:6px;"><span style="width:10px;height:10px;border-radius:50%;background:var(--fy-700);"></span>TikTok</span>
                 </div>
               </div>
-              <div id="insightsTimelineChart" style="min-height:220px;flex:1;display:flex;align-items:flex-end;"></div>
+              <div id="insightsTimelineChart" style="min-height:220px;flex:1;display:flex;align-items:flex-end;overflow-x:auto;max-width:100%;"></div>
               <div id="insightsChartHoverInfo" style="margin-top:10px;min-height:22px;font-size:12.5px;color:var(--muted-foreground);font-weight:600;"></div>
             </section>
 
@@ -870,7 +870,7 @@ try {
           </div>
 
           <!-- Month KPI Summary Strip -->
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin-bottom:18px;">
+          <div class="fy-campaign-kpis" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin-bottom:18px;">
             <article class="fy-card fy-hero" style="display:flex;flex-direction:column;min-height:132px;">
               <span style="font-size:13px;font-weight:600;opacity:0.9;">Total Konten Bulan Ini</span>
               <strong id="campKpiCount" style="margin:auto 0 4px;font-size:38px;line-height:1;letter-spacing:-0.03em;">0</strong>
@@ -1053,7 +1053,7 @@ try {
               <p class="fy-view-sub">Riwayat aktivitas user di workspace (perubahan campaign, aset, share link, pengaturan, dan sinkronisasi).</p>
             </div>
             <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
-              <input type="search" id="inpAuditLogSearch" class="fy-input" style="height:40px;width:240px;" placeholder="Cari user / aksi / target..." oninput="renderAuditLogView()">
+              <input type="search" id="inpAuditLogSearch" class="fy-input" style="height:40px;width:min(240px,100%);flex:1 1 180px;" placeholder="Cari user / aksi / target..." oninput="renderAuditLogView()">
               <button type="button" class="fy-btn-pill fy-ghost fy-focus" onclick="loadAuditLogs()">🔄 Refresh Log</button>
             </div>
           </div>
@@ -1182,7 +1182,7 @@ try {
                 <label style="display:grid;gap:6px;font-size:13.5px;font-weight:600;color:var(--muted-foreground);">
                   Active Gemini Model
                   <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                    <input type="text" id="inpGeminiModel" class="fy-input" style="flex:1;min-width:220px;" list="datalistModels" required placeholder="gemini-2.5-flash">
+                    <input type="text" id="inpGeminiModel" class="fy-input" style="flex:1 1 180px;min-width:0;" list="datalistModels" required placeholder="gemini-2.5-flash">
                     <button type="button" id="btnFetchModels" class="fy-btn-pill fy-ghost" style="height:46px;padding:0 18px;" onclick="fetchLiveGeminiModels()">🔄 Fetch Active Models</button>
                   </div>
                   <datalist id="datalistModels">
@@ -2385,6 +2385,6 @@ try {
 
 </div>
 
-<script src="assets/js/app.js?v=9.6"></script>
+<script src="assets/js/app.js?v=9.7"></script>
 </body>
 </html>

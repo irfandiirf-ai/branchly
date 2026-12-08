@@ -1329,11 +1329,18 @@ function positionBarsTooltip() {
   tip.textContent = btn.getAttribute('data-bar-label') || '';
   const cr = card.getBoundingClientRect();
   const br = btn.getBoundingClientRect();
-  const x = Math.max(8, Math.min(cr.width - tip.offsetWidth - 8, br.left + br.width / 2 - cr.left - tip.offsetWidth / 2));
+  const maxX = Math.max(8, cr.width - tip.offsetWidth - 8);
+  const x = Math.max(8, Math.min(maxX, br.left + br.width / 2 - cr.left - tip.offsetWidth / 2));
   const y = Math.max(8, br.top - cr.top - tip.offsetHeight - 12);
   tip.style.transform = `translate3d(${x}px, ${y}px, 0)`;
   tip.style.opacity = '1';
 }
+
+window.addEventListener('resize', () => {
+  if (state.view === 'dashboard') {
+    positionBarsTooltip();
+  }
+}, { passive: true });
 
 function renderDashboardBranchList() {
   const ul = document.getElementById('dashBranchList');
