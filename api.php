@@ -1276,7 +1276,18 @@ try {
             $igUrl = Security::sanitizeUrl((string) ($input['instagram_url'] ?? ''), false);
             $tiktokHandle = trim((string) ($input['tiktok_handle'] ?? ''));
             $ttUrl = Security::sanitizeUrl((string) ($input['tiktok_url'] ?? ''), false);
-            $waUrl = Security::sanitizeUrl((string) ($input['whatsapp_url'] ?? ''), false);
+            $rawWa = trim((string) ($input['whatsapp_url'] ?? ''));
+            if ($rawWa === '') {
+                $waUrl = '';
+            } elseif (preg_match('#^https?://#i', $rawWa)) {
+                $waUrl = Security::sanitizeUrl($rawWa, false);
+            } else {
+                $digits = preg_replace('/\D+/', '', $rawWa) ?: '';
+                if ($digits === '' || strlen($digits) < 6 || strlen($digits) > 20) {
+                    throw new RuntimeException('Nomor WhatsApp tidak valid (gunakan angka 6-20 digit, misal 081310551752 atau 6281310551752).');
+                }
+                $waUrl = $digits;
+            }
             $hashtagWajib = trim((string) ($input['hashtag_wajib'] ?? ''));
             $urlLanding = Security::sanitizeUrl((string) ($input['url_landing_page'] ?? ''), false);
             $fokusKonten = trim((string) ($input['fokus_konten'] ?? ''));

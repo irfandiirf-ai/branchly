@@ -1869,7 +1869,7 @@ try {
         </div>
 
         <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;">
-          <label style="display:grid;gap:5px;font-size:13px;font-weight:600;color:var(--muted-foreground);">WhatsApp / Contact URL<input type="url" id="inpMasterWaUrl" class="fy-input"></label>
+          <label style="display:grid;gap:5px;font-size:13px;font-weight:600;color:var(--muted-foreground);">No. WhatsApp<input type="tel" id="inpMasterWaUrl" class="fy-input" placeholder="e.g. 081310551752 / 6281310551752"></label>
           <label style="display:grid;gap:5px;font-size:13px;font-weight:600;color:var(--muted-foreground);">Mandatory Branch Hashtags<input type="text" id="inpMasterHashtag" class="fy-input"></label>
         </div>
 
@@ -2385,6 +2385,6 @@ try {
 
 </div>
 
-<script src="assets/js/app.js?v=9.5"></script>
+<script src="assets/js/app.js?v=9.6"></script>
 </body>
 </html>

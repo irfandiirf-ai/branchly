@@ -1597,6 +1597,24 @@ async function deleteGuideline(id) {
 }
 
 // --- BRANCHES CRUD ---
+function normalizeWaDisplay(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  const m = s.match(/(?:wa\.me\/|phone=)(\d{6,20})/i);
+  if (m) return m[1];
+  return s.replace(/^https?:\/\//i, '');
+}
+
+function buildWaHref(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  if (/^https?:\/\//i.test(s)) return s;
+  let digits = s.replace(/\D+/g, '');
+  if (!digits) return '';
+  if (digits.startsWith('0')) digits = '62' + digits.slice(1);
+  return `https://wa.me/${digits}`;
+}
+
 function renderBranchesGrid() {
   const grid = document.getElementById('branchesGrid');
   if (!grid) return;
@@ -1641,7 +1659,7 @@ function renderBranchesGrid() {
         <div class="fy-social-links">
           ${igHref ? `<a href="${escHtml(igHref)}" target="_blank" rel="noopener" class="fy-social-pill" style="display:inline-flex;align-items:center;gap:5px;">${igIconHtml(13)} ${escHtml(b.ig_handle || 'Instagram')}</a>` : ''}
           ${ttHref ? `<a href="${escHtml(ttHref)}" target="_blank" rel="noopener" class="fy-social-pill" style="display:inline-flex;align-items:center;gap:5px;">${ttIconHtml(13)} ${escHtml(b.tiktok_handle || 'TikTok')}</a>` : ''}
-          ${b.whatsapp_url ? `<a href="${escHtml(b.whatsapp_url)}" target="_blank" rel="noopener" class="fy-social-pill">💬 WhatsApp</a>` : ''}
+          ${buildWaHref(b.whatsapp_url) ? `<a href="${escHtml(buildWaHref(b.whatsapp_url))}" target="_blank" rel="noopener" class="fy-social-pill">💬 ${escHtml(normalizeWaDisplay(b.whatsapp_url) || 'WhatsApp')}</a>` : ''}
         </div>
 
         <div style="padding:10px 12px;border-radius:14px;background:var(--muted);font-size:13px;">
@@ -1676,7 +1694,7 @@ function openBranchModal(branchId = '') {
     document.getElementById('inpMasterIgUrl').value = b.instagram_url || '';
     document.getElementById('inpMasterTiktok').value = b.tiktok_handle || '';
     document.getElementById('inpMasterTiktokUrl').value = b.tiktok_url || '';
-    document.getElementById('inpMasterWaUrl').value = b.whatsapp_url || '';
+    document.getElementById('inpMasterWaUrl').value = normalizeWaDisplay(b.whatsapp_url || '');
     document.getElementById('inpMasterHashtag').value = b.hashtag_wajib || '';
     document.getElementById('inpMasterFokus').value = b.fokus_konten || '';
     document.getElementById('inpBranchIgBizId').value = b.ig_business_id || '';
