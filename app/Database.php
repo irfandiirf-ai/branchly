@@ -392,6 +392,67 @@ final class Database
             )
         ");
 
+        // 11. Campaign Content Performance (Monthly IG & TikTok + Ads Spend + CPE + Sales)
+        $pdo->exec("
+            CREATE TABLE IF NOT EXISTS campaign_contents (
+                id {$autoId},
+                post_date VARCHAR(20) NOT NULL,
+                branch_id VARCHAR(32) DEFAULT '',
+                platform VARCHAR(30) NOT NULL DEFAULT 'Instagram',
+                post_title VARCHAR(200) DEFAULT '',
+                content_url VARCHAR(500) NOT NULL,
+                thumbnail_url VARCHAR(500) DEFAULT '',
+                likes INT DEFAULT 0,
+                views INT DEFAULT 0,
+                comments INT DEFAULT 0,
+                leads_count INT DEFAULT 0,
+                ad_spend DECIMAL(14,2) DEFAULT 0,
+                cpe DECIMAL(14,2) DEFAULT 0,
+                sales_name VARCHAR(120) NOT NULL,
+                notes TEXT,
+                created_at VARCHAR(30) NOT NULL,
+                updated_at VARCHAR(30) NOT NULL
+            )
+        ");
+
+        self::ensureColumn($pdo, 'campaign_contents', 'branch_id', "VARCHAR(32) DEFAULT ''");
+
+        // 12. External Campaign Report Share Links
+        $pdo->exec("
+            CREATE TABLE IF NOT EXISTS campaign_share_links (
+                id {$autoId},
+                share_token VARCHAR(80) UNIQUE NOT NULL,
+                title VARCHAR(180) NOT NULL,
+                month_key VARCHAR(16) NOT NULL,
+                branch_id VARCHAR(32) DEFAULT '',
+                brand VARCHAR(80) DEFAULT '',
+                has_password TINYINT(1) DEFAULT 0,
+                password_hash VARCHAR(255) DEFAULT '',
+                expires_at VARCHAR(30) DEFAULT '',
+                is_revoked TINYINT(1) DEFAULT 0,
+                access_count INT DEFAULT 0,
+                created_by VARCHAR(100) DEFAULT '',
+                created_at VARCHAR(30) NOT NULL
+            )
+        ");
+
+        // 13. Per-Workspace User Activity Audit Log
+        $pdo->exec("
+            CREATE TABLE IF NOT EXISTS workspace_audit_logs (
+                id {$autoId},
+                user_id INT DEFAULT 0,
+                user_name VARCHAR(120) DEFAULT '',
+                user_email VARCHAR(160) DEFAULT '',
+                user_role VARCHAR(60) DEFAULT '',
+                action VARCHAR(80) NOT NULL,
+                entity_type VARCHAR(80) DEFAULT '',
+                entity_id VARCHAR(80) DEFAULT '',
+                summary TEXT,
+                ip_address VARCHAR(64) DEFAULT '',
+                created_at VARCHAR(30) NOT NULL
+            )
+        ");
+
         // Upgrade & seed V8
         $initCheck = $pdo->prepare("SELECT setting_value FROM app_settings WHERE setting_key = 'INITIALIZED_V8' LIMIT 1");
         $initCheck->execute();
@@ -671,6 +732,15 @@ final class Database
         return $spk > 0 ? 100.0 : 0.0;
     }
 
+    public static function calcCpe(float $adSpend, int $likes, int $comments): float
+    {
+        $totalInteractions = max(0, $likes) + max(0, $comments);
+        if ($totalInteractions <= 0) {
+            return 0.0;
+        }
+        return round(max(0.0, $adSpend) / $totalInteractions, 2);
+    }
+
     private static function seedSampleMonthlyInsightsIfEmpty(PDO $pdo): void
     {
         $count = (int) $pdo->query('SELECT COUNT(*) FROM content_insights')->fetchColumn();
@@ -937,7 +1007,7 @@ final class Database
             self::setSettingWithPdo($pdo, 'WORKSPACE_INDUSTRY', 'Authorized Luxury Automotive Dealership (BMW & MINI)');
             self::setSettingWithPdo($pdo, 'DEFAULT_DOMAIN', 'https://www.plazaauto.co.id');
             self::setSettingWithPdo($pdo, 'CONTENT_LANGUAGE', 'English');
-            self::setSettingWithPdo($pdo, 'CTA_OPTIONS', 'Book Test Drive, Credit Simulation, Get OTR Price, Book Service');
+            self::setSettingWithPdo($pdo, 'CTA_OPTIONS', 'Book Test Drive, Credit Simulation, Get OTR Price, Book Service, Register for Event, RSVP Now, Visit Exhibition Booth, Claim Event Promo');
 
             $guidelines = [
                 ['BMW', '', 'Munich / Jakarta HQ', 'https://www.plazabmw.com', 'https://instagram.com/plazabmw', 'https://tiktok.com/@plazabmw', 'Refined, authoritative, innovative, focused on modern luxury and precision engineering.', 'Sheer Driving Pleasure, Luxury, Innovation, Dynamic, Executive', 'Avoid overly casual slang or cheap discount framing (use exclusive ownership program or tailored offer instead).'],
@@ -1167,5 +1237,42 @@ final class Database
             'pillar_options' => self::getSetting('PILLAR_OPTIONS', 'Product Showcase, Educational, Brand Storytelling, Promotional Offer, Community & Lifestyle, Social Proof'),
             'funnel_options' => self::getSetting('FUNNEL_OPTIONS', 'TOFU (Awareness), MOFU (Consideration), BOFU (Conversion), Retention & Loyalty'),
         ];
+    }
+
+    /**
+     * Record a user action in the tenant's workspace_audit_logs table.
+     *
+     * @param array<string, mixed> $user
+     */
+    public static function logWorkspaceAudit(
+        PDO $pdo,
+        array $user,
+        string $action,
+        string $entityType = '',
+        string $entityId = '',
+        string $summary = '',
+        string $ipAddress = ''
+    ): void {
+        try {
+            $stmt = $pdo->prepare('
+                INSERT INTO workspace_audit_logs
+                (user_id, user_name, user_email, user_role, action, entity_type, entity_id, summary, ip_address, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ');
+            $stmt->execute([
+                (int) ($user['id'] ?? 0),
+                mb_substr(trim((string) ($user['full_name'] ?? 'System')), 0, 120),
+                mb_substr(trim((string) ($user['email'] ?? '')), 0, 160),
+                mb_substr(trim((string) ($user['role'] ?? '')), 0, 60),
+                mb_substr(trim($action), 0, 80),
+                mb_substr(trim($entityType), 0, 80),
+                mb_substr(trim($entityId), 0, 80),
+                mb_substr(trim($summary), 0, 1000),
+                mb_substr(trim($ipAddress), 0, 64),
+                date('Y-m-d H:i:s'),
+            ]);
+        } catch (\Throwable $e) {
+            // Audit logging should not break primary workflow
+        }
     }
 }

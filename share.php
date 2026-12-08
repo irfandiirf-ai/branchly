@@ -9,12 +9,15 @@ require_once __DIR__ . '/app/MasterDatabase.php';
 require_once __DIR__ . '/app/Database.php';
 require_once __DIR__ . '/app/TenantManager.php';
 require_once __DIR__ . '/app/Auth.php';
+require_once __DIR__ . '/app/Security.php';
 
 use App\Auth;
 use App\Database;
 use App\MasterDatabase;
+use App\Security;
 use App\TenantManager;
 
+Security::sendHeaders();
 Auth::startSession();
 
 $platform = MasterDatabase::getPlatformProfile();
@@ -63,12 +66,21 @@ if ($token === '') {
         } elseif ((int) ($link['has_password'] ?? 0) === 1) {
             $unlockedMap = $_SESSION['branchly_unlocked_shares'] ?? [];
             if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['share_password'])) {
-                $entered = (string) $_POST['share_password'];
-                if (password_verify($entered, (string) ($link['password_hash'] ?? ''))) {
-                    $_SESSION['branchly_unlocked_shares'][$token] = true;
-                    $unlockedMap[$token] = true;
-                } else {
-                    $pwError = 'Incorrect password. Please check with the sender and try again.';
+                $rlKey = Security::clientIp() . '|' . $token;
+                try {
+                    Auth::verifyCsrfToken($_POST['_csrf'] ?? '');
+                    Security::checkRateLimit('share_unlock', $rlKey, 6, 600);
+                    $entered = (string) $_POST['share_password'];
+                    if (password_verify($entered, (string) ($link['password_hash'] ?? ''))) {
+                        Security::clearRateLimit('share_unlock', $rlKey);
+                        $_SESSION['branchly_unlocked_shares'][$token] = true;
+                        $unlockedMap[$token] = true;
+                    } else {
+                        Security::recordFailedAttempt('share_unlock', $rlKey, 6, 600, 900);
+                        $pwError = 'Incorrect password. Please check with the sender and try again.';
+                    }
+                } catch (Throwable $rlErr) {
+                    $pwError = $rlErr->getMessage();
                 }
             }
             if (empty($unlockedMap[$token])) {
@@ -123,7 +135,8 @@ if ($statusState === 'valid' && $link && $pdo) {
                 }
                 $remote = trim((string) ($asset['gdrive_download_link'] ?: $asset['gdrive_web_link'] ?: $fp));
                 if ($remote !== '') {
-                    header('Location: ' . $remote);
+                    $safeRemote = Security::sanitizeUrl($remote, false);
+                    header('Location: ' . $safeRemote);
                     exit;
                 }
             }
@@ -221,6 +234,7 @@ function formatShareBytes(int $bytes): string
       <?php endif; ?>
 
       <form method="post" style="display:grid;gap:12px;">
+        <input type="hidden" name="_csrf" value="<?= htmlspecialchars(Auth::csrfToken(), ENT_QUOTES, 'UTF-8') ?>">
         <input type="password" name="share_password" class="fy-input" placeholder="Enter share password..." required autofocus>
         <button type="submit" class="fy-btn-pill fy-primary" style="width:100%;justify-content:center;">Unlock Assets →</button>
       </form>

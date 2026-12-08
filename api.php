@@ -11,6 +11,7 @@ require_once __DIR__ . '/app/Mailer.php';
 require_once __DIR__ . '/app/TenantManager.php';
 require_once __DIR__ . '/app/GeminiService.php';
 require_once __DIR__ . '/app/Auth.php';
+require_once __DIR__ . '/app/Security.php';
 require_once __DIR__ . '/app/GoogleDriveService.php';
 require_once __DIR__ . '/app/SocialPublishService.php';
 
@@ -19,9 +20,11 @@ use App\Database;
 use App\GeminiService;
 use App\GoogleDriveService;
 use App\MasterDatabase;
+use App\Security;
 use App\SocialPublishService;
 use App\TenantManager;
 
+Security::sendHeaders();
 Auth::startSession();
 
 $action = trim((string) ($_GET['action'] ?? 'bootstrap'));
@@ -176,6 +179,58 @@ if ($action === 'export_insights_csv') {
     }
 }
 
+// Direct CSV download for Campaign Performance
+if ($action === 'export_campaigns_csv') {
+    try {
+        TenantManager::bootSessionTenant();
+        $pdo = Database::connection();
+        $ws = Database::getWorkspaceProfile();
+        $slug = preg_replace('/[^A-Za-z0-9_-]/', '_', $ws['workspace_name'] ?: 'Branchly') ?: 'Branchly';
+        $month = preg_replace('/[^0-9\-]/', '', (string) ($_GET['month'] ?? date('Y-m'))) ?: date('Y-m');
+
+        $stmt = $pdo->prepare('
+            SELECT c.*, m.brand AS branch_brand, m.nama_cabang
+            FROM campaign_contents c
+            LEFT JOIN master_cabang m ON m.branch_id = c.branch_id
+            WHERE SUBSTR(c.post_date, 1, 7) = ?
+            ORDER BY c.post_date DESC, c.id DESC
+        ');
+        $stmt->execute([$month]);
+        $rows = $stmt->fetchAll();
+
+        $filename = "{$slug}_Campaign_{$month}.csv";
+        header('Content-Type: text/csv; charset=UTF-8');
+        header('Content-Disposition: attachment; filename="' . $filename . '"');
+
+        $out = fopen('php://output', 'wb');
+        if ($out !== false) {
+            fwrite($out, "\xEF\xBB\xBF");
+            fputcsv($out, [
+                'ID', 'Date', 'Branch_Code', 'Brand', 'Branch_Name', 'Platform', 'Sales_Name', 'Title', 'Content_URL',
+                'Thumbnail_URL', 'Likes', 'Views', 'Comments', 'Total_L_V_K',
+                'Leads', 'Ad_Spend', 'CPE', 'Notes',
+            ]);
+            foreach ($rows as $r) {
+                $totalLvk = (int) $r['likes'] + (int) $r['views'] + (int) $r['comments'];
+                fputcsv($out, [
+                    $r['id'], $r['post_date'], $r['branch_id'] ?? '', $r['branch_brand'] ?? '', $r['nama_cabang'] ?? '',
+                    $r['platform'], $r['sales_name'],
+                    $r['post_title'], $r['content_url'], $r['thumbnail_url'],
+                    $r['likes'], $r['views'], $r['comments'], $totalLvk,
+                    $r['leads_count'], $r['ad_spend'], $r['cpe'], $r['notes'] ?? '',
+                ]);
+            }
+            fclose($out);
+        }
+        exit;
+    } catch (Throwable $e) {
+        http_response_code(500);
+        header('Content-Type: text/plain; charset=UTF-8');
+        echo 'Failed to export Campaign CSV: ' . $e->getMessage();
+        exit;
+    }
+}
+
 header('Content-Type: application/json; charset=UTF-8');
 
 /**
@@ -233,6 +288,36 @@ function currentUserName(PDO $pdo): string
 {
     $u = Database::getActiveUser($pdo);
     return (string) ($u['full_name'] ?? 'System');
+}
+
+function auditLog(PDO $pdo, string $action, string $entityType, string $entityId = '', string $summary = ''): void
+{
+    $u = Database::getActiveUser($pdo);
+    Database::logWorkspaceAudit($pdo, $u, $action, $entityType, $entityId, $summary, Security::clientIp());
+}
+
+function resolveShareExpiry(string $expiryPreset, string $customRaw = ''): string
+{
+    if ($expiryPreset === '1h') {
+        return date('Y-m-d H:i:s', strtotime('+1 hour'));
+    }
+    if ($expiryPreset === '24h') {
+        return date('Y-m-d H:i:s', strtotime('+24 hours'));
+    }
+    if ($expiryPreset === '7d') {
+        return date('Y-m-d H:i:s', strtotime('+7 days'));
+    }
+    if ($expiryPreset === '30d') {
+        return date('Y-m-d H:i:s', strtotime('+30 days'));
+    }
+    if ($expiryPreset === 'custom') {
+        $rawExp = trim($customRaw);
+        if ($rawExp === '' || strtotime($rawExp) === false) {
+            throw new RuntimeException('Please pick a valid custom expiration date & time.');
+        }
+        return date('Y-m-d H:i:s', strtotime($rawExp));
+    }
+    return '';
 }
 
 function appBaseUrl(): string
@@ -444,9 +529,17 @@ try {
             }
 
             case 'license_check': {
-                $serial = (string) ($input['serial_key'] ?? $_GET['serial_key'] ?? '');
-                $res = TenantManager::checkSerialKey($serial);
-                respondJson(array_merge(['ok' => true], $res));
+                $rlKey = Security::clientIp();
+                Security::checkRateLimit('license_check', $rlKey, 12, 600);
+                try {
+                    $serial = (string) ($input['serial_key'] ?? $_GET['serial_key'] ?? '');
+                    $res = TenantManager::checkSerialKey($serial);
+                    Security::clearRateLimit('license_check', $rlKey);
+                    respondJson(array_merge(['ok' => true], $res));
+                } catch (Throwable $e) {
+                    Security::recordFailedAttempt('license_check', $rlKey, 12, 600, 900);
+                    throw $e;
+                }
             }
 
             case 'license_activate': {
@@ -468,24 +561,33 @@ try {
                     throw new RuntimeException('Please enter both your email address and password.');
                 }
 
-                $tenant = MasterDatabase::findTenantByEmail($email);
-                if (!$tenant) {
-                    throw new RuntimeException('Invalid email address or password.');
+                $rlKey = Security::clientIp() . '|' . $email;
+                Security::checkRateLimit('auth_login', $rlKey, 5, 600);
+
+                try {
+                    $tenant = MasterDatabase::findTenantByEmail($email);
+                    if (!$tenant) {
+                        throw new RuntimeException('Invalid email address or password.');
+                    }
+
+                    TenantManager::assertTenantLicenseValid($tenant);
+                    Database::setTenant((string) $tenant['tenant_code'], (string) $tenant['db_name'], true);
+                    $tenantPdo = Database::connection();
+
+                    $user = Auth::attempt($tenantPdo, $email, $password, $tenant);
+                    Security::clearRateLimit('auth_login', $rlKey);
+                    MasterDatabase::touchTenantLastLogin((int) $tenant['id']);
+
+                    respondJson([
+                        'ok' => true,
+                        'message' => 'Welcome back, ' . $user['full_name'] . '!',
+                        'user' => $user,
+                        'license' => TenantManager::buildLicenseSummary($tenant),
+                    ]);
+                } catch (Throwable $e) {
+                    Security::recordFailedAttempt('auth_login', $rlKey, 5, 600, 900);
+                    throw $e;
                 }
-
-                TenantManager::assertTenantLicenseValid($tenant);
-                Database::setTenant((string) $tenant['tenant_code'], (string) $tenant['db_name'], true);
-                $tenantPdo = Database::connection();
-
-                $user = Auth::attempt($tenantPdo, $email, $password, $tenant);
-                MasterDatabase::touchTenantLastLogin((int) $tenant['id']);
-
-                respondJson([
-                    'ok' => true,
-                    'message' => 'Welcome back, ' . $user['full_name'] . '!',
-                    'user' => $user,
-                    'license' => TenantManager::buildLicenseSummary($tenant),
-                ]);
             }
 
             case 'auth_register': {
@@ -502,6 +604,10 @@ try {
             }
 
             case 'auth_forgot_password': {
+                $rlKey = Security::clientIp();
+                Security::checkRateLimit('forgot_pw', $rlKey, 5, 600);
+                Security::recordFailedAttempt('forgot_pw', $rlKey, 5, 600, 900);
+
                 $email = strtolower(trim((string) ($input['email'] ?? '')));
                 TenantManager::createPasswordResetRequest($email, appBaseUrl());
                 respondJson([
@@ -528,28 +634,37 @@ try {
                     throw new RuntimeException('Email, password, dan Serial Number baru wajib diisi.');
                 }
 
-                $tenant = MasterDatabase::findTenantByEmail($email);
-                if (!$tenant) {
-                    throw new RuntimeException('Email atau password tidak valid.');
+                $rlKey = Security::clientIp() . '|' . $email;
+                Security::checkRateLimit('license_renew', $rlKey, 5, 600);
+
+                try {
+                    $tenant = MasterDatabase::findTenantByEmail($email);
+                    if (!$tenant) {
+                        throw new RuntimeException('Email atau password tidak valid.');
+                    }
+                    if (strtolower((string) ($tenant['status'] ?? 'active')) === 'suspended') {
+                        throw new RuntimeException('Workspace Anda sedang disuspend. Hubungi Owner layanan.');
+                    }
+
+                    Database::setTenant((string) $tenant['tenant_code'], (string) $tenant['db_name'], true);
+                    $tenantPdo = Database::connection();
+                    $user = Auth::attempt($tenantPdo, $email, $password, null);
+
+                    $res = TenantManager::redeemRenewalSerial((int) $tenant['id'], $serial, $email);
+                    Security::clearRateLimit('license_renew', $rlKey);
+                    Auth::loginTenantUser((int) $user['id'], $res['tenant']);
+                    MasterDatabase::touchTenantLastLogin((int) $res['tenant']['id']);
+
+                    respondJson([
+                        'ok' => true,
+                        'message' => 'Lisensi workspace berhasil diperpanjang! Mengarahkan ke dashboard...',
+                        'user' => $user,
+                        'license' => $res['license'],
+                    ]);
+                } catch (Throwable $e) {
+                    Security::recordFailedAttempt('license_renew', $rlKey, 5, 600, 900);
+                    throw $e;
                 }
-                if (strtolower((string) ($tenant['status'] ?? 'active')) === 'suspended') {
-                    throw new RuntimeException('Workspace Anda sedang disuspend. Hubungi Owner layanan.');
-                }
-
-                Database::setTenant((string) $tenant['tenant_code'], (string) $tenant['db_name'], true);
-                $tenantPdo = Database::connection();
-                $user = Auth::attempt($tenantPdo, $email, $password, null);
-
-                $res = TenantManager::redeemRenewalSerial((int) $tenant['id'], $serial, $email);
-                Auth::loginTenantUser((int) $user['id'], $res['tenant']);
-                MasterDatabase::touchTenantLastLogin((int) $res['tenant']['id']);
-
-                respondJson([
-                    'ok' => true,
-                    'message' => 'Lisensi workspace berhasil diperpanjang! Mengarahkan ke dashboard...',
-                    'user' => $user,
-                    'license' => $res['license'],
-                ]);
             }
         }
     }
@@ -567,6 +682,11 @@ try {
     }
 
     $pdo = Database::connection();
+
+    if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'POST') {
+        $csrfHeader = (string) ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? $input['_csrf'] ?? $_POST['_csrf'] ?? '');
+        Auth::verifyCsrfToken($csrfHeader);
+    }
 
     switch ($action) {
         case 'bootstrap': {
@@ -607,6 +727,17 @@ try {
                 LEFT JOIN content_generator c ON c.id = p.content_id
                 ORDER BY p.scheduled_at DESC, p.id DESC
             ')->fetchAll();
+            $campaigns = $pdo->query('
+                SELECT c.*, m.brand AS branch_brand, m.nama_cabang, m.kota
+                FROM campaign_contents c
+                LEFT JOIN master_cabang m ON m.branch_id = c.branch_id
+                ORDER BY c.post_date DESC, c.id DESC
+            ')->fetchAll();
+            $campaignShareLinks = $pdo->query('
+                SELECT id, share_token, title, month_key, branch_id, brand, has_password, expires_at, is_revoked, access_count, created_by, created_at
+                FROM campaign_share_links
+                ORDER BY id DESC
+            ')->fetchAll();
 
             $apiKey = Database::getSetting('GEMINI_API_KEY', '');
             $model = Database::getSetting('GEMINI_MODEL', GeminiService::DEFAULT_MODEL);
@@ -627,7 +758,10 @@ try {
                 'assets' => $assets,
                 'share_links' => $shareLinks,
                 'scheduled_posts' => $scheduledPosts,
+                'campaigns' => $campaigns,
+                'campaign_share_links' => $campaignShareLinks,
                 'share_base_url' => appBaseUrl() . '/share.php?t=',
+                'campaign_report_base_url' => appBaseUrl() . '/campaign_report.php?t=',
                 'integrations' => [
                     'gdrive' => $gdrive,
                     'social' => $social,
@@ -798,8 +932,8 @@ try {
             $wsName = trim((string) ($input['workspace_name'] ?? '')) ?: 'Branchly';
             $wsTagline = trim((string) ($input['workspace_tagline'] ?? '')) ?: 'Multi-Location Content & Web Hub';
             $wsIndustry = trim((string) ($input['workspace_industry'] ?? '')) ?: 'Multi-Brand Retail & Showroom Network';
-            $appLogo = trim((string) ($input['app_logo_url'] ?? ''));
-            $defDomain = trim((string) ($input['default_domain'] ?? '')) ?: 'https://example.com';
+            $appLogo = Security::sanitizeUrl((string) ($input['app_logo_url'] ?? ''), true);
+            $defDomain = Security::sanitizeUrl((string) ($input['default_domain'] ?? '') ?: 'https://example.com', false);
             $lang = trim((string) ($input['content_language'] ?? '')) ?: 'English';
             $ctas = trim((string) ($input['cta_options'] ?? '')) ?: 'Learn More, Book Now, Claim Offer, Contact Branch';
             $pillars = trim((string) ($input['pillar_options'] ?? '')) ?: 'Product Showcase, Educational, Brand Storytelling, Promotional Offer, Community & Lifestyle, Social Proof';
@@ -815,6 +949,7 @@ try {
             Database::setSetting('PILLAR_OPTIONS', $pillars);
             Database::setSetting('FUNNEL_OPTIONS', $funnels);
             MasterDatabase::updateTenantWorkspaceName((int) $activeTenant['id'], $wsName);
+            auditLog($pdo, 'save_workspace', 'workspace', (string) $activeTenant['id'], "Update workspace {$wsName}");
 
             respondJson([
                 'ok' => true,
@@ -927,7 +1062,7 @@ try {
             $fullName = trim((string) ($input['full_name'] ?? ''));
             $email = strtolower(trim((string) ($input['email'] ?? '')));
             $jobTitle = trim((string) ($input['job_title'] ?? ''));
-            $photoUrl = trim((string) ($input['photo_url'] ?? ''));
+            $photoUrl = Security::sanitizeUrl((string) ($input['photo_url'] ?? ''), true);
             $role = trim((string) ($input['role'] ?? 'Content Creator'));
             $status = trim((string) ($input['status'] ?? 'Active'));
             $newPassword = (string) ($input['password'] ?? '');
@@ -1134,20 +1269,20 @@ try {
             $branchId = strtoupper(preg_replace('/[^A-Za-z0-9\-_]/', '', trim((string) ($input['branch_id'] ?? ''))) ?: '');
             $brand = trim((string) ($input['brand'] ?? ''));
             $namaCabang = trim((string) ($input['nama_cabang'] ?? ''));
-            $logoUrl = trim((string) ($input['logo_url'] ?? ''));
+            $logoUrl = Security::sanitizeUrl((string) ($input['logo_url'] ?? ''), true);
             $kota = trim((string) ($input['kota'] ?? ''));
             $alamatLokasi = trim((string) ($input['alamat_lokasi'] ?? ''));
             $igHandle = trim((string) ($input['ig_handle'] ?? ''));
-            $igUrl = trim((string) ($input['instagram_url'] ?? ''));
+            $igUrl = Security::sanitizeUrl((string) ($input['instagram_url'] ?? ''), false);
             $tiktokHandle = trim((string) ($input['tiktok_handle'] ?? ''));
-            $ttUrl = trim((string) ($input['tiktok_url'] ?? ''));
-            $waUrl = trim((string) ($input['whatsapp_url'] ?? ''));
+            $ttUrl = Security::sanitizeUrl((string) ($input['tiktok_url'] ?? ''), false);
+            $waUrl = Security::sanitizeUrl((string) ($input['whatsapp_url'] ?? ''), false);
             $hashtagWajib = trim((string) ($input['hashtag_wajib'] ?? ''));
-            $urlLanding = trim((string) ($input['url_landing_page'] ?? ''));
+            $urlLanding = Security::sanitizeUrl((string) ($input['url_landing_page'] ?? ''), false);
             $fokusKonten = trim((string) ($input['fokus_konten'] ?? ''));
 
-            if ($branchId === '' || $brand === '' || $namaCabang === '' || $kota === '' || $urlLanding === '') {
-                throw new RuntimeException('Branch Code, Brand, Branch Name, City, and Website URL are required.');
+            if ($branchId === '' || $brand === '' || $namaCabang === '' || $kota === '') {
+                throw new RuntimeException('Branch Code, Brand, Branch Name, and City are required.');
             }
 
             $check = $pdo->prepare('SELECT COUNT(*) FROM master_cabang WHERE branch_id = ?');
@@ -1741,6 +1876,104 @@ try {
             ]);
         }
 
+        // ====================================================================
+        // CAMPAIGN MODULE: MONTHLY CONTENT PERFORMANCE (IG & TIKTOK + CPE + SALES)
+        // ====================================================================
+        case 'save_campaign': {
+            requireRole($pdo, ['Super Admin', 'Brand Manager', 'Content Creator']);
+
+            $id = isset($input['id']) ? (int) $input['id'] : 0;
+            $postDate = trim((string) ($input['post_date'] ?? date('Y-m-d')));
+            if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $postDate)) {
+                $postDate = date('Y-m-d');
+            }
+            $branchId = strtoupper(trim((string) ($input['branch_id'] ?? '')));
+            $platform = trim((string) ($input['platform'] ?? 'Instagram'));
+            if (!in_array($platform, ['Instagram', 'TikTok'], true)) {
+                $platform = 'Instagram';
+            }
+            $postTitle = trim((string) ($input['post_title'] ?? ''));
+            $contentUrl = trim((string) ($input['content_url'] ?? ''));
+            $thumbnailUrl = trim((string) ($input['thumbnail_url'] ?? ''));
+            $likes = max(0, (int) ($input['likes'] ?? 0));
+            $views = max(0, (int) ($input['views'] ?? 0));
+            $comments = max(0, (int) ($input['comments'] ?? 0));
+            $leadsCount = max(0, (int) ($input['leads_count'] ?? 0));
+            $adSpend = max(0.0, round((float) ($input['ad_spend'] ?? 0), 2));
+            $salesName = trim((string) ($input['sales_name'] ?? ''));
+            $notes = trim((string) ($input['notes'] ?? ''));
+
+            if ($branchId === '') {
+                throw new RuntimeException('Branch / Cabang wajib dipilih.');
+            }
+            if ($contentUrl === '') {
+                throw new RuntimeException('Link Konten wajib diisi.');
+            }
+            $contentUrl = Security::sanitizeUrl($contentUrl, false);
+            if ($thumbnailUrl !== '') {
+                $thumbnailUrl = Security::sanitizeUrl($thumbnailUrl, true);
+            }
+            if ($salesName === '') {
+                throw new RuntimeException('Nama Sales pembuat konten wajib diisi.');
+            }
+            if ($postTitle === '') {
+                $postTitle = "{$branchId} · {$platform} — {$salesName}";
+            }
+
+            $cpe = Database::calcCpe($adSpend, $likes, $comments);
+            $now = date('Y-m-d H:i:s');
+
+            if ($id > 0) {
+                $upd = $pdo->prepare('
+                    UPDATE campaign_contents
+                    SET post_date = ?, branch_id = ?, platform = ?, post_title = ?, content_url = ?, thumbnail_url = ?,
+                        likes = ?, views = ?, comments = ?, leads_count = ?, ad_spend = ?, cpe = ?,
+                        sales_name = ?, notes = ?, updated_at = ?
+                    WHERE id = ?
+                ');
+                $upd->execute([
+                    $postDate, $branchId, $platform, $postTitle, $contentUrl, $thumbnailUrl,
+                    $likes, $views, $comments, $leadsCount, $adSpend, $cpe,
+                    $salesName, $notes, $now, $id,
+                ]);
+            } else {
+                $ins = $pdo->prepare('
+                    INSERT INTO campaign_contents
+                    (post_date, branch_id, platform, post_title, content_url, thumbnail_url, likes, views, comments, leads_count, ad_spend, cpe, sales_name, notes, created_at, updated_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ');
+                $ins->execute([
+                    $postDate, $branchId, $platform, $postTitle, $contentUrl, $thumbnailUrl,
+                    $likes, $views, $comments, $leadsCount, $adSpend, $cpe,
+                    $salesName, $notes, $now, $now,
+                ]);
+            }
+
+            auditLog($pdo, 'save_campaign', 'campaign', (string) $id, "{$branchId} · {$platform} — {$postTitle}");
+
+            respondJson([
+                'ok' => true,
+                'message' => $id > 0 ? 'Data konten campaign diperbarui.' : 'Konten campaign berhasil ditambahkan.',
+            ]);
+        }
+
+        case 'delete_campaign': {
+            requireRole($pdo, ['Super Admin', 'Brand Manager', 'Content Creator']);
+
+            $id = (int) ($input['id'] ?? 0);
+            if ($id <= 0) {
+                throw new RuntimeException('Invalid campaign content ID.');
+            }
+            $del = $pdo->prepare('DELETE FROM campaign_contents WHERE id = ?');
+            $del->execute([$id]);
+            auditLog($pdo, 'delete_campaign', 'campaign', (string) $id, 'Menghapus data konten campaign');
+
+            respondJson([
+                'ok' => true,
+                'message' => 'Konten campaign dihapus.',
+            ]);
+        }
+
         case 'ai_parse_insights': {
             requireRole($pdo, ['Super Admin', 'Brand Manager', 'Content Creator']);
             @set_time_limit(120);
@@ -2013,6 +2246,9 @@ try {
             $description = trim((string) ($_POST['description'] ?? $input['description'] ?? ''));
             $syncGdrive = !empty($_POST['sync_gdrive']) || !empty($input['sync_gdrive']);
             $remoteUrl = trim((string) ($_POST['remote_url'] ?? $input['remote_url'] ?? ''));
+            if ($remoteUrl !== '') {
+                $remoteUrl = Security::sanitizeUrl($remoteUrl, false);
+            }
             $uploader = currentUserName($pdo);
             $now = date('Y-m-d H:i:s');
 
@@ -2370,22 +2606,7 @@ try {
             $passwordHash = $hasPassword ? password_hash($password, PASSWORD_DEFAULT) : '';
 
             $expiryPreset = trim((string) ($input['expiry_preset'] ?? '7d'));
-            $expiresAt = '';
-            if ($expiryPreset === '1h') {
-                $expiresAt = date('Y-m-d H:i:s', strtotime('+1 hour'));
-            } elseif ($expiryPreset === '24h') {
-                $expiresAt = date('Y-m-d H:i:s', strtotime('+24 hours'));
-            } elseif ($expiryPreset === '7d') {
-                $expiresAt = date('Y-m-d H:i:s', strtotime('+7 days'));
-            } elseif ($expiryPreset === '30d') {
-                $expiresAt = date('Y-m-d H:i:s', strtotime('+30 days'));
-            } elseif ($expiryPreset === 'custom') {
-                $rawExp = trim((string) ($input['custom_expires_at'] ?? ''));
-                if ($rawExp === '' || strtotime($rawExp) === false) {
-                    throw new RuntimeException('Please pick a valid custom expiration date & time.');
-                }
-                $expiresAt = date('Y-m-d H:i:s', strtotime($rawExp));
-            }
+            $expiresAt = resolveShareExpiry($expiryPreset, (string) ($input['custom_expires_at'] ?? ''));
 
             $token = bin2hex(random_bytes(16));
             $now = date('Y-m-d H:i:s');
@@ -2407,6 +2628,7 @@ try {
             ]);
 
             MasterDatabase::registerShareToken($token, (string) $activeTenant['tenant_code']);
+            auditLog($pdo, 'create_share_link', 'asset_share_link', $token, "Buat share link aset: {$title}");
 
             $shareUrl = appBaseUrl() . '/share.php?t=' . $token;
 
@@ -2426,6 +2648,7 @@ try {
             }
             $upd = $pdo->prepare('UPDATE asset_share_links SET is_revoked = 1 WHERE id = ?');
             $upd->execute([$id]);
+            auditLog($pdo, 'revoke_share_link', 'asset_share_link', (string) $id, 'Menonaktifkan share link aset');
             respondJson(['ok' => true, 'message' => 'External share link revoked immediately.']);
         }
 
@@ -2441,7 +2664,119 @@ try {
             if ($tok !== '') {
                 MasterDatabase::removeShareToken($tok);
             }
+            auditLog($pdo, 'delete_share_link', 'asset_share_link', (string) $id, 'Menghapus share link aset');
             respondJson(['ok' => true, 'message' => 'Share link record deleted.']);
+        }
+
+        // ====================================================================
+        // CAMPAIGN EXTERNAL REPORT SHARE LINKS
+        // ====================================================================
+        case 'create_campaign_share_link': {
+            requireRole($pdo, ['Super Admin', 'Brand Manager', 'Content Creator']);
+
+            $monthKey = trim((string) ($input['month_key'] ?? date('Y-m')));
+            if (!preg_match('/^\d{4}-\d{2}$/', $monthKey)) {
+                $monthKey = date('Y-m');
+            }
+            $branchId = strtoupper(trim((string) ($input['branch_id'] ?? '')));
+            $brand = trim((string) ($input['brand'] ?? ''));
+            $title = trim((string) ($input['title'] ?? '')) ?: ('Laporan Campaign ' . $monthKey);
+            $password = (string) ($input['password'] ?? '');
+            $hasPassword = trim($password) !== '' ? 1 : 0;
+            $passwordHash = $hasPassword ? password_hash($password, PASSWORD_DEFAULT) : '';
+            $expiryPreset = trim((string) ($input['expiry_preset'] ?? '7d'));
+            $expiresAt = resolveShareExpiry($expiryPreset, (string) ($input['custom_expires_at'] ?? ''));
+
+            $token = 'cmp_' . bin2hex(random_bytes(14));
+            $now = date('Y-m-d H:i:s');
+
+            $ins = $pdo->prepare('
+                INSERT INTO campaign_share_links
+                (share_token, title, month_key, branch_id, brand, has_password, password_hash, expires_at, is_revoked, access_count, created_by, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?)
+            ');
+            $ins->execute([
+                $token,
+                $title,
+                $monthKey,
+                $branchId,
+                $brand,
+                $hasPassword,
+                $passwordHash,
+                $expiresAt,
+                currentUserName($pdo),
+                $now,
+            ]);
+
+            MasterDatabase::registerShareToken($token, (string) $activeTenant['tenant_code']);
+            auditLog($pdo, 'create_share_link', 'asset_share_link', $token, "Buat share link aset: {$title}");
+            auditLog($pdo, 'create_campaign_share_link', 'campaign_report', $token, "Buat link laporan {$title} ({$monthKey})");
+
+            respondJson([
+                'ok' => true,
+                'share_token' => $token,
+                'share_url' => appBaseUrl() . '/campaign_report.php?t=' . $token,
+                'message' => 'Link laporan eksternal Campaign berhasil dibuat!',
+            ]);
+        }
+
+        case 'revoke_campaign_share_link': {
+            requireRole($pdo, ['Super Admin', 'Brand Manager', 'Content Creator']);
+            $id = (int) ($input['id'] ?? 0);
+            if ($id <= 0) {
+                throw new RuntimeException('Invalid campaign report link ID.');
+            }
+            $upd = $pdo->prepare('UPDATE campaign_share_links SET is_revoked = 1 WHERE id = ?');
+            $upd->execute([$id]);
+            auditLog($pdo, 'revoke_campaign_share_link', 'campaign_report', (string) $id, 'Menonaktifkan link laporan campaign');
+            respondJson(['ok' => true, 'message' => 'Link laporan Campaign berhasil dinonaktifkan.']);
+        }
+
+        case 'delete_campaign_share_link': {
+            requireRole($pdo, ['Super Admin', 'Brand Manager']);
+            $id = (int) ($input['id'] ?? 0);
+            $tokStmt = $pdo->prepare('SELECT share_token FROM campaign_share_links WHERE id = ? LIMIT 1');
+            $tokStmt->execute([$id]);
+            $tok = (string) ($tokStmt->fetchColumn() ?: '');
+
+            $del = $pdo->prepare('DELETE FROM campaign_share_links WHERE id = ?');
+            $del->execute([$id]);
+            if ($tok !== '') {
+                MasterDatabase::removeShareToken($tok);
+            }
+            auditLog($pdo, 'delete_campaign_share_link', 'campaign_report', (string) $id, 'Menghapus link laporan campaign');
+            respondJson(['ok' => true, 'message' => 'Link laporan Campaign dihapus.']);
+        }
+
+        // ====================================================================
+        // AUTO-POST METRICS SYNC & WORKSPACE AUDIT LOG
+        // ====================================================================
+        case 'sync_autopost_metrics': {
+            requireRole($pdo, ['Super Admin', 'Brand Manager', 'Content Creator']);
+            $stats = SocialPublishService::syncPublishedMetrics($pdo, fetchBranchesMap($pdo));
+            auditLog(
+                $pdo,
+                'sync_autopost_metrics',
+                'autopost',
+                '',
+                "Sync {$stats['synced_count']} post (Live: {$stats['live_count']}, Sim: {$stats['sim_count']})"
+            );
+            respondJson([
+                'ok' => true,
+                'stats' => $stats,
+                'message' => "Sinkronisasi selesai: {$stats['synced_count']} postingan diproses ({$stats['insights_updated']} Insights, {$stats['campaigns_updated']} Campaign diperbarui).",
+            ]);
+        }
+
+        case 'get_audit_logs': {
+            requireRole($pdo, ['Super Admin', 'Brand Manager']);
+            $limit = max(20, min(500, (int) ($_GET['limit'] ?? $input['limit'] ?? 200)));
+            $stmt = $pdo->prepare('SELECT * FROM workspace_audit_logs ORDER BY id DESC LIMIT ?');
+            $stmt->execute([$limit]);
+            respondJson([
+                'ok' => true,
+                'logs' => $stmt->fetchAll(),
+            ]);
         }
 
         // ====================================================================
@@ -2611,11 +2946,11 @@ try {
         case 'save_audit': {
             requireRole($pdo, ['Super Admin', 'Brand Manager', 'Content Creator']);
 
-            $url = trim((string) ($input['url_halaman'] ?? ''));
+            $url = Security::sanitizeUrl((string) ($input['url_halaman'] ?? ''), false);
             $brand = trim((string) ($input['brand'] ?? 'General'));
             $promoBerakhir = trim((string) ($input['promo_berakhir'] ?? '-')) ?: '-';
 
-            if (!filter_var($url, FILTER_VALIDATE_URL)) {
+            if ($url === '' || !filter_var($url, FILTER_VALIDATE_URL)) {
                 throw new RuntimeException('Please enter a valid URL starting with https:// or http://');
             }
 

@@ -10,14 +10,19 @@ require_once __DIR__ . '/app/Database.php';
 require_once __DIR__ . '/app/Mailer.php';
 require_once __DIR__ . '/app/TenantManager.php';
 require_once __DIR__ . '/app/Auth.php';
+require_once __DIR__ . '/app/Security.php';
+require_once __DIR__ . '/app/BackupService.php';
 
 use App\Auth;
+use App\BackupService;
 use App\Database;
 use App\Env;
 use App\Mailer;
 use App\MasterDatabase;
+use App\Security;
 use App\TenantManager;
 
+Security::sendHeaders();
 Auth::startSession();
 
 $action = trim((string) ($_GET['action'] ?? 'owner_bootstrap'));
@@ -75,6 +80,25 @@ if ($action === 'download_tenant_db') {
     }
 }
 
+// Direct ZIP backup download for full system backup
+if ($action === 'download_system_backup') {
+    try {
+        $file = (string) ($_GET['file'] ?? '');
+        $path = BackupService::resolveBackupPath($file);
+        $mime = str_ends_with($path, '.zip') ? 'application/zip' : (str_ends_with($path, '.gz') ? 'application/gzip' : 'application/x-tar');
+        header('Content-Type: ' . $mime);
+        header('Content-Disposition: attachment; filename="' . basename($path) . '"');
+        header('Content-Length: ' . filesize($path));
+        readfile($path);
+        exit;
+    } catch (Throwable $e) {
+        http_response_code(400);
+        header('Content-Type: text/plain; charset=UTF-8');
+        echo 'Download failed: ' . $e->getMessage();
+        exit;
+    }
+}
+
 header('Content-Type: application/json; charset=UTF-8');
 
 /**
@@ -114,6 +138,14 @@ try {
     $master = MasterDatabase::connection();
     $input = readOwnerJson();
 
+    if (
+        !in_array($action, $publicOwnerActions, true)
+        && strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'POST'
+    ) {
+        $csrfHeader = (string) ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? $input['_csrf'] ?? $_POST['_csrf'] ?? '');
+        Auth::verifyCsrfToken($csrfHeader);
+    }
+
     switch ($action) {
         case 'owner_status': {
             respondOwnerJson([
@@ -130,14 +162,19 @@ try {
                 throw new RuntimeException('Email and password are required.');
             }
 
+            $rlKey = Security::clientIp() . '|' . $email;
+            Security::checkRateLimit('owner_login', $rlKey, 5, 600);
+
             $stmt = $master->prepare('SELECT * FROM owner_accounts WHERE LOWER(email) = ? LIMIT 1');
             $stmt->execute([$email]);
             $owner = $stmt->fetch();
 
             if (!$owner || !password_verify($password, (string) ($owner['password_hash'] ?? ''))) {
+                Security::recordFailedAttempt('owner_login', $rlKey, 5, 600, 900);
                 throw new RuntimeException('Invalid owner email or password.');
             }
 
+            Security::clearRateLimit('owner_login', $rlKey);
             Auth::loginOwner($owner);
             respondOwnerJson([
                 'ok' => true,
@@ -235,6 +272,14 @@ try {
                 'db_driver' => $driver,
                 'activate_base_url' => ownerBaseUrl() . '/activate.php?sn=',
                 'cron_url' => ownerBaseUrl() . '/cron.php?key=' . rawurlencode($cronSecret),
+                'backups' => BackupService::listBackups(),
+                'cron_status' => [
+                    'last_run_at' => MasterDatabase::getSetting('LAST_CRON_RUN_AT', ''),
+                    'last_metrics_sync_at' => MasterDatabase::getSetting('LAST_METRICS_SYNC_AT', ''),
+                    'last_backup_date' => MasterDatabase::getSetting('LAST_AUTO_BACKUP_DATE', ''),
+                    'last_backup_file' => MasterDatabase::getSetting('LAST_AUTO_BACKUP_FILE', ''),
+                    'cron_cli' => 'php ' . __DIR__ . DIRECTORY_SEPARATOR . 'cron.php',
+                ],
             ]);
         }
 
@@ -469,8 +514,8 @@ try {
         case 'save_platform_settings': {
             $name = trim((string) ($input['platform_name'] ?? 'Branchly')) ?: 'Branchly';
             $tagline = trim((string) ($input['platform_tagline'] ?? 'AI Multi-Brand Content, Asset Bank & Auto-Post Hub'));
-            $logo = trim((string) ($input['platform_logo_url'] ?? ''));
-            $contact = trim((string) ($input['platform_order_contact'] ?? ''));
+            $logo = Security::sanitizeUrl((string) ($input['platform_logo_url'] ?? ''), true);
+            $contact = Security::sanitizeUrl((string) ($input['platform_order_contact'] ?? ''), false);
             $publicLanding = !empty($input['public_landing_enabled']) ? '1' : '0';
 
             MasterDatabase::setSetting('PLATFORM_NAME', $name);
@@ -586,6 +631,42 @@ try {
                 'ok' => true,
                 'message' => 'Kredensial Owner berhasil diperbarui.',
                 'owner' => Auth::ownerProfile(),
+            ]);
+        }
+
+        case 'owner_run_backup': {
+            $res = BackupService::createBackup(true);
+            MasterDatabase::setSetting('LAST_AUTO_BACKUP_DATE', date('Y-m-d'));
+            MasterDatabase::setSetting('LAST_AUTO_BACKUP_FILE', $res['filename']);
+            MasterDatabase::logAudit(
+                (string) (Auth::ownerProfile()['email'] ?? 'Owner'),
+                'owner_run_backup',
+                'backup',
+                $res['filename'],
+                "Files: {$res['files_count']}"
+            );
+            respondOwnerJson([
+                'ok' => true,
+                'backup' => $res,
+                'backups' => BackupService::listBackups(),
+                'message' => "Backup {$res['filename']} berhasil dibuat ({$res['files_count']} file).",
+            ]);
+        }
+
+        case 'owner_delete_backup': {
+            $file = (string) ($input['filename'] ?? '');
+            BackupService::deleteBackup($file);
+            MasterDatabase::logAudit(
+                (string) (Auth::ownerProfile()['email'] ?? 'Owner'),
+                'owner_delete_backup',
+                'backup',
+                $file,
+                ''
+            );
+            respondOwnerJson([
+                'ok' => true,
+                'backups' => BackupService::listBackups(),
+                'message' => "Backup {$file} berhasil dihapus.",
             ]);
         }
 

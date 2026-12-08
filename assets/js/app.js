@@ -28,6 +28,7 @@ const DEFAULT_SVG_LOGO = `
 const state = {
   view: 'dashboard',
   theme: localStorage.getItem('branchly_theme') === 'dark' ? 'dark' : 'light',
+  sidebarCollapsed: localStorage.getItem('branchly_sidebar_collapsed') === '1',
   accent: localStorage.getItem('branchly_accent') || '#1d7347',
   query: '',
   contentFilter: 'all',
@@ -36,6 +37,12 @@ const state = {
   insightsMonth: new Date().toISOString().slice(0, 7),
   insightsPlatform: 'all',
   insightsMonthInitialized: false,
+  campaignMonth: new Date().toISOString().slice(0, 7),
+  campaignPlatform: 'all',
+  calendarMonth: new Date().toISOString().slice(0, 7),
+  campaignShareLinks: [],
+  campaignReportBaseUrl: 'campaign_report.php?t=',
+  auditLogs: [],
   workspace: {
     workspace_name: 'Branchly',
     workspace_tagline: 'Multi-Location Content & Web Hub',
@@ -65,6 +72,7 @@ const state = {
   assets: [],
   shareLinks: [],
   scheduledPosts: [],
+  campaigns: [],
   shareBaseUrl: '',
   license: null,
   integrations: {},
@@ -85,9 +93,34 @@ const state = {
   confirmResolver: null
 };
 
+function startLiveClock() {
+  const el = document.getElementById('lblLiveDateTime');
+  if (!el) return;
+  const daysFull = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+  const daysShort = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  const pad = (n) => String(n).padStart(2, '0');
+  const tick = () => {
+    const now = new Date();
+    const isMobile = window.innerWidth < 640;
+    const dName = isMobile ? daysShort[now.getDay()] : daysFull[now.getDay()];
+    const datePart = isMobile
+      ? `${dName}, ${now.getDate()} ${months[now.getMonth()]}`
+      : `${dName}, ${now.getDate()} ${months[now.getMonth()]} ${now.getFullYear()}`;
+    const timePart = isMobile
+      ? `${pad(now.getHours())}:${pad(now.getMinutes())}`
+      : `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+    el.textContent = `${datePart} · ${timePart}`;
+  };
+  tick();
+  setInterval(tick, 1000);
+}
+
 document.addEventListener('DOMContentLoaded', () => {
+  startLiveClock();
   applyTheme(state.theme, true);
   applyAccent(state.accent, true);
+  applySidebarState();
   renderAccentSwatches();
   initMagneticButtons();
   triggerRiseTitle(document.getElementById('view-dashboard'));
@@ -145,7 +178,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.addEventListener('keydown', (e) => {
     const tag = (document.activeElement && document.activeElement.tagName) || '';
     const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(tag);
-    if (e.key === '/' && !typing) {
+    if (e.key === '/' && !typing && state.view === 'assets') {
       e.preventDefault();
       document.getElementById('globalSearchInput')?.focus();
     } else if (e.key === 'Escape') {
@@ -200,11 +233,19 @@ function pillarBadgeHtml(pillar) {
   return `<span class="fy-meta-chip">🏛️ ${escHtml(raw)}</span>`;
 }
 
+function igIconHtml(size = 13) {
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;flex:none;" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/></svg>`;
+}
+
+function ttIconHtml(size = 13) {
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:-2px;flex:none;" aria-hidden="true"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.28 0 .54.04.79.1V9.01a6.33 6.33 0 0 0-.79-.05 6.34 6.34 0 0 0-6.34 6.34 6.34 6.34 0 0 0 6.34 6.34 6.34 6.34 0 0 0 6.33-6.34V8.69a8.18 8.18 0 0 0 4.78 1.52V6.76a4.85 4.85 0 0 1-1.01-.07z"/></svg>`;
+}
+
 function platformBadgeHtml(platform) {
   const isTt = String(platform || '').toLowerCase().includes('tik');
   return isTt
-    ? `<span class="fy-tag fy-plat-tt">🎬 TikTok</span>`
-    : `<span class="fy-tag fy-plat-ig">📸 Instagram</span>`;
+    ? `<span class="fy-tag fy-plat-tt" style="display:inline-flex;align-items:center;gap:5px;">${ttIconHtml(12)}<span>TikTok</span></span>`
+    : `<span class="fy-tag fy-plat-ig" style="display:inline-flex;align-items:center;gap:5px;">${igIconHtml(12)}<span>Instagram</span></span>`;
 }
 
 function formatNum(n) {
@@ -373,8 +414,41 @@ function renderAccentSwatches() {
   }).join('');
 }
 
+function applySidebarState() {
+  const shell = document.getElementById('fyShell');
+  if (shell) {
+    shell.classList.toggle('fy-sidebar-collapsed', Boolean(state.sidebarCollapsed));
+  }
+  setTimeout(positionSidebarRail, 300);
+}
+
+function toggleSidebar(force) {
+  const isDesktop = window.innerWidth >= 1024;
+  if (isDesktop) {
+    state.sidebarCollapsed = typeof force === 'boolean' ? force : !state.sidebarCollapsed;
+    localStorage.setItem('branchly_sidebar_collapsed', state.sidebarCollapsed ? '1' : '0');
+    applySidebarState();
+    return;
+  }
+  const sb = document.getElementById('fySidebar');
+  const bd = document.getElementById('sidebarMobileBackdrop');
+  if (!sb) return;
+  const open = typeof force === 'boolean' ? force : !sb.classList.contains('mobile-open');
+  sb.classList.toggle('mobile-open', open);
+  if (bd) bd.classList.toggle('open', open);
+}
+
 function switchView(viewId) {
   state.view = viewId;
+  const searchWrap = document.getElementById('globalSearchWrap');
+  const searchInp = document.getElementById('globalSearchInput');
+  if (searchWrap) {
+    searchWrap.style.display = viewId === 'assets' ? '' : 'none';
+  }
+  if (viewId !== 'assets' && state.query) {
+    state.query = '';
+    if (searchInp) searchInp.value = '';
+  }
   document.getElementById('statusTrayPopover')?.classList.remove('open');
   document.getElementById('userSwitcherPopover')?.classList.remove('open');
 
@@ -390,13 +464,19 @@ function switchView(viewId) {
     if (active) triggerRiseTitle(pane);
   });
 
+  if (window.innerWidth < 1024) {
+    toggleSidebar(false);
+  }
   document.getElementById('mainBoard')?.scrollTo({ top: 0, behavior: 'smooth' });
   requestAnimationFrame(() => {
     positionSidebarRail();
     if (viewId === 'dashboard') positionBarsTooltip();
     if (viewId === 'insights') renderInsightsView();
+    if (viewId === 'campaign') renderCampaignView();
     if (viewId === 'assets') renderAssetsView();
     if (viewId === 'autopost') renderAutopostView();
+    if (viewId === 'calendar') renderCalendarView();
+    if (viewId === 'activitylog') loadAuditLogs();
   });
 }
 
@@ -406,8 +486,9 @@ function switchSettingsTab(tab) {
     ai: ['setTabBtnAi', 'settingsPaneAi', 'grid'],
     integrations: ['setTabBtnIntegrations', 'settingsPaneIntegrations', 'grid'],
     look: ['setTabBtnLook', 'settingsPaneLook', 'flex'],
-    presets: ['setTabBtnPresets', 'settingsPanePresets', 'flex'],
-    license: ['setTabBtnLicense', 'settingsPaneLicense', 'grid']
+    license: ['setTabBtnLicense', 'settingsPaneLicense', 'grid'],
+    docs: ['setTabBtnDocs', 'settingsPaneDocs', 'grid'],
+    about: ['setTabBtnAbout', 'settingsPaneAbout', 'grid']
   };
   Object.entries(map).forEach(([k, [btnId, paneId, disp]]) => {
     const on = k === tab;
@@ -424,10 +505,10 @@ function handleGlobalSearch(val) {
   renderAutopostView();
   renderAssetsView();
   renderInsightsView();
+  renderCampaignView();
   renderGuidelinesGrid();
   renderBranchesGrid();
   renderUsersGrid();
-  renderAuditTable();
 }
 
 async function handleMediaUpload(fileInput, targetInputId, previewElId) {
@@ -439,8 +520,10 @@ async function handleMediaUpload(fileInput, targetInputId, previewElId) {
 
   try {
     sayToast('Uploading media...');
+    const csrf = getCsrfToken();
     const res = await fetch('api.php?action=upload_media', {
       method: 'POST',
+      headers: csrf ? { 'X-CSRF-Token': csrf } : {},
       body: fd
     });
     const data = await res.json();
@@ -482,9 +565,16 @@ function refreshThumbPreview(previewElId, url, fallbackLabel = 'BR') {
 // 4. API CLIENT, TOASTS & ENTITY AVATAR HELPERS
 // ============================================================================
 
+function getCsrfToken() {
+  const el = document.querySelector('meta[name="csrf-token"]');
+  return el ? el.content : '';
+}
+
 async function apiCall(action, payload = null) {
   const opts = { method: payload ? 'POST' : 'GET', headers: {} };
   if (payload) {
+    const csrf = getCsrfToken();
+    if (csrf) opts.headers['X-CSRF-Token'] = csrf;
     opts.headers['Content-Type'] = 'application/json';
     opts.body = JSON.stringify(payload);
   }
@@ -670,7 +760,10 @@ async function loadBootstrapData() {
     state.assets = data.assets || [];
     state.shareLinks = data.share_links || [];
     state.scheduledPosts = data.scheduled_posts || [];
+    state.campaigns = data.campaigns || [];
+    state.campaignShareLinks = data.campaign_share_links || [];
     state.shareBaseUrl = data.share_base_url || 'share.php?t=';
+    state.campaignReportBaseUrl = data.campaign_report_base_url || 'campaign_report.php?t=';
     state.license = data.license || null;
     state.integrations = data.integrations || {};
     state.settings = data.settings || state.settings;
@@ -706,10 +799,10 @@ async function loadBootstrapData() {
     renderAutopostView();
     renderAssetsView();
     renderInsightsView();
+    renderCampaignView();
     renderGuidelinesGrid();
     renderBranchesGrid();
     renderUsersGrid();
-    renderAuditTable();
     syncBulkBar();
     syncAssetSelectionUi();
   } catch (err) {
@@ -734,6 +827,24 @@ function populateDynamicControls() {
       `<option value="${escHtml(b.branch_id)}">${escHtml(b.branch_id)} — ${escHtml(b.nama_cabang)}</option>`
     ).join('');
     selInsBranch.value = prevInsB;
+  }
+
+  const selCampBranchF = document.getElementById('selCampaignBranchFilter');
+  const prevCampBF = selCampBranchF?.value || '';
+  if (selCampBranchF) {
+    selCampBranchF.innerHTML = `<option value="">All Branches</option>` + state.branches.map((b) =>
+      `<option value="${escHtml(b.branch_id)}">${escHtml(b.branch_id)} — ${escHtml(b.nama_cabang)}</option>`
+    ).join('');
+    selCampBranchF.value = prevCampBF;
+  }
+
+  const inpCampBranch = document.getElementById('inpCampBranch');
+  if (inpCampBranch) {
+    const prevCB = inpCampBranch.value || '';
+    inpCampBranch.innerHTML = `<option value="">Pilih Cabang...</option>` + state.branches.map((b) =>
+      `<option value="${escHtml(b.branch_id)}">${escHtml(b.branch_id)} — ${escHtml(b.nama_cabang)} (${escHtml(b.brand)})</option>`
+    ).join('');
+    inpCampBranch.value = prevCB;
   }
 
   const brands = getDistinctBrands();
@@ -803,6 +914,18 @@ function populateDynamicControls() {
     ).join('');
   }
 
+  const fillSelectList = (ids, items) => {
+    const html = items.map((v) => `<option value="${escHtml(v)}">${escHtml(v)}</option>`).join('');
+    ids.forEach((id) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const cur = el.value;
+      el.innerHTML = html;
+      if (cur && items.includes(cur)) el.value = cur;
+    });
+  };
+
+  fillSelectList(['inpMasterBrand', 'inpAssetBrand', 'inpEditAssetBrand'], brands.length ? brands : ['General']);
   const dlBrands = document.getElementById('datalistDynamicBrands');
   if (dlBrands) {
     dlBrands.innerHTML = brands.map((b) => `<option value="${escHtml(b)}"></option>`).join('');
@@ -823,18 +946,21 @@ function populateDynamicControls() {
   }
 
   const pillars = parseCsvList(state.workspace.pillar_options);
+  fillSelectList(['inpPillarKonten', 'inpInsightPillar'], pillars);
   const dlPillars = document.getElementById('datalistDynamicPillars');
   if (dlPillars) {
     dlPillars.innerHTML = pillars.map((p) => `<option value="${escHtml(p)}"></option>`).join('');
   }
 
   const funnels = parseCsvList(state.workspace.funnel_options);
+  fillSelectList(['inpFunnelStage', 'inpInsightFunnel'], funnels);
   const dlFunnels = document.getElementById('datalistDynamicFunnels');
   if (dlFunnels) {
     dlFunnels.innerHTML = funnels.map((f) => `<option value="${escHtml(f)}"></option>`).join('');
   }
 
   const ctas = parseCsvList(state.workspace.cta_options);
+  fillSelectList(['inpTujuanCta'], ctas);
   const dlCtas = document.getElementById('datalistDynamicCtas');
   if (dlCtas) {
     dlCtas.innerHTML = ctas.map((c) => `<option value="${escHtml(c)}"></option>`).join('');
@@ -902,6 +1028,8 @@ function renderGlobalChrome() {
   const navAs = document.getElementById('navCountAssets');
   if (navAs) navAs.textContent = state.assets.length;
   document.getElementById('navCountInsights').textContent = state.insights.length;
+  const navCamp = document.getElementById('navCountCampaigns');
+  if (navCamp) navCamp.textContent = state.campaigns.length;
   document.getElementById('navCountBrands').textContent = state.guidelines.length;
   document.getElementById('navCountBranches').textContent = state.branches.length;
   document.getElementById('navCountUsers').textContent = state.users.length;
@@ -927,7 +1055,6 @@ function renderGlobalChrome() {
   document.getElementById('inpWsTagline').value = ws.workspace_tagline || '';
   document.getElementById('inpWsIndustry').value = ws.workspace_industry || '';
   document.getElementById('inpAppLogoUrl').value = ws.app_logo_url || '';
-  document.getElementById('inpDefaultDomain').value = ws.default_domain || '';
   document.getElementById('inpContentLang').value = ws.content_language || 'English';
   document.getElementById('inpPillarOptions').value = ws.pillar_options || '';
   document.getElementById('inpFunnelOptions').value = ws.funnel_options || '';
@@ -1379,9 +1506,8 @@ function renderGuidelinesGrid() {
         </div>
 
         <div class="fy-social-links">
-          ${g.website_url ? `<a href="${escHtml(g.website_url)}" target="_blank" rel="noopener" class="fy-social-pill">🌐 Website ↗</a>` : ''}
-          ${g.instagram_url ? `<a href="${escHtml(g.instagram_url)}" target="_blank" rel="noopener" class="fy-social-pill">📸 Instagram ↗</a>` : ''}
-          ${g.tiktok_url ? `<a href="${escHtml(g.tiktok_url)}" target="_blank" rel="noopener" class="fy-social-pill">🎬 TikTok ↗</a>` : ''}
+          ${g.instagram_url ? `<a href="${escHtml(g.instagram_url)}" target="_blank" rel="noopener" class="fy-social-pill" style="display:inline-flex;align-items:center;gap:5px;">${igIconHtml(13)} Instagram ↗</a>` : ''}
+          ${g.tiktok_url ? `<a href="${escHtml(g.tiktok_url)}" target="_blank" rel="noopener" class="fy-social-pill" style="display:inline-flex;align-items:center;gap:5px;">${ttIconHtml(13)} TikTok ↗</a>` : ''}
         </div>
 
         <div style="padding-top:4px;border-top:1px solid var(--border);">
@@ -1414,7 +1540,6 @@ function openGuidelineModal(id = 0) {
     document.getElementById('inpBrandLogoUrl').value = g.logo_url || '';
     document.getElementById('inpGuidelineBrand').value = g.brand || '';
     document.getElementById('inpBrandLocation').value = g.hq_location || '';
-    document.getElementById('inpBrandWebsite').value = g.website_url || '';
     document.getElementById('inpBrandIgUrl').value = g.instagram_url || '';
     document.getElementById('inpBrandTtUrl').value = g.tiktok_url || '';
     document.getElementById('inpGuidelinePersona').value = g.persona_tone || '';
@@ -1427,7 +1552,6 @@ function openGuidelineModal(id = 0) {
     document.getElementById('inpBrandLogoUrl').value = '';
     document.getElementById('inpGuidelineBrand').value = '';
     document.getElementById('inpBrandLocation').value = '';
-    document.getElementById('inpBrandWebsite').value = '';
     document.getElementById('inpBrandIgUrl').value = '';
     document.getElementById('inpBrandTtUrl').value = '';
     document.getElementById('inpGuidelinePersona').value = '';
@@ -1446,7 +1570,6 @@ async function submitGuidelineForm(e) {
       logo_url: document.getElementById('inpBrandLogoUrl').value.trim(),
       brand: document.getElementById('inpGuidelineBrand').value.trim(),
       hq_location: document.getElementById('inpBrandLocation').value.trim(),
-      website_url: document.getElementById('inpBrandWebsite').value.trim(),
       instagram_url: document.getElementById('inpBrandIgUrl').value.trim(),
       tiktok_url: document.getElementById('inpBrandTtUrl').value.trim(),
       persona_tone: document.getElementById('inpGuidelinePersona').value.trim(),
@@ -1487,7 +1610,6 @@ function renderBranchesGrid() {
 
   grid.innerHTML = list.map((b, idx) => {
     const logo = resolveBranchLogo(b);
-    const utm = buildUtmClient(b.url_landing_page, b.branch_id);
     const igHref = b.instagram_url || (b.ig_handle ? `https://instagram.com/${b.ig_handle.replace(/^@/, '')}` : '');
     const ttHref = b.tiktok_url || (b.tiktok_handle ? `https://tiktok.com/@${b.tiktok_handle.replace(/^@/, '')}` : '');
 
@@ -1517,9 +1639,8 @@ function renderBranchesGrid() {
         </div>
 
         <div class="fy-social-links">
-          <a href="${escHtml(b.url_landing_page)}" target="_blank" rel="noopener" class="fy-social-pill">🌐 Website ↗</a>
-          ${igHref ? `<a href="${escHtml(igHref)}" target="_blank" rel="noopener" class="fy-social-pill">📸 ${escHtml(b.ig_handle || 'Instagram')}</a>` : ''}
-          ${ttHref ? `<a href="${escHtml(ttHref)}" target="_blank" rel="noopener" class="fy-social-pill">🎬 ${escHtml(b.tiktok_handle || 'TikTok')}</a>` : ''}
+          ${igHref ? `<a href="${escHtml(igHref)}" target="_blank" rel="noopener" class="fy-social-pill" style="display:inline-flex;align-items:center;gap:5px;">${igIconHtml(13)} ${escHtml(b.ig_handle || 'Instagram')}</a>` : ''}
+          ${ttHref ? `<a href="${escHtml(ttHref)}" target="_blank" rel="noopener" class="fy-social-pill" style="display:inline-flex;align-items:center;gap:5px;">${ttIconHtml(13)} ${escHtml(b.tiktok_handle || 'TikTok')}</a>` : ''}
           ${b.whatsapp_url ? `<a href="${escHtml(b.whatsapp_url)}" target="_blank" rel="noopener" class="fy-social-pill">💬 WhatsApp</a>` : ''}
         </div>
 
@@ -1527,11 +1648,6 @@ function renderBranchesGrid() {
           <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--fy-faint);margin-bottom:3px;">Branch Brand Guideline &amp; Focus</div>
           <div>${escHtml(b.fokus_konten || 'Follows parent brand guidelines with localized city context.')}</div>
           ${b.hashtag_wajib ? `<div style="margin-top:6px;font-size:12px;color:var(--fy-text);font-weight:600;">${escHtml(b.hashtag_wajib)}</div>` : ''}
-        </div>
-
-        <div style="margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:4px;">
-          <code style="font-size:11px;color:var(--fy-faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;" title="${escHtml(utm)}">${escHtml(utm)}</code>
-          <button type="button" class="fy-chip" style="height:28px;font-size:11.5px;" onclick="navigator.clipboard.writeText('${escHtml(utm)}').then(()=>sayToast('Branch UTM copied'))">Copy UTM</button>
         </div>
       </article>
     `;
@@ -1556,7 +1672,6 @@ function openBranchModal(branchId = '') {
     document.getElementById('inpMasterNama').value = b.nama_cabang || '';
     document.getElementById('inpMasterKota').value = b.kota || '';
     document.getElementById('inpMasterAlamat').value = b.alamat_lokasi || '';
-    document.getElementById('inpMasterLanding').value = b.url_landing_page || '';
     document.getElementById('inpMasterIg').value = b.ig_handle || '';
     document.getElementById('inpMasterIgUrl').value = b.instagram_url || '';
     document.getElementById('inpMasterTiktok').value = b.tiktok_handle || '';
@@ -1577,7 +1692,6 @@ function openBranchModal(branchId = '') {
     document.getElementById('inpMasterNama').value = '';
     document.getElementById('inpMasterKota').value = '';
     document.getElementById('inpMasterAlamat').value = '';
-    document.getElementById('inpMasterLanding').value = '';
     document.getElementById('inpMasterIg').value = '';
     document.getElementById('inpMasterIgUrl').value = '';
     document.getElementById('inpMasterTiktok').value = '';
@@ -1603,7 +1717,6 @@ async function submitBranchForm(e) {
       nama_cabang: document.getElementById('inpMasterNama').value.trim(),
       kota: document.getElementById('inpMasterKota').value.trim(),
       alamat_lokasi: document.getElementById('inpMasterAlamat').value.trim(),
-      url_landing_page: document.getElementById('inpMasterLanding').value.trim(),
       ig_handle: document.getElementById('inpMasterIg').value.trim(),
       instagram_url: document.getElementById('inpMasterIgUrl').value.trim(),
       tiktok_handle: document.getElementById('inpMasterTiktok').value.trim(),
@@ -2074,7 +2187,6 @@ function openContentModal(editId = 0) {
     document.getElementById('inpCustomHashtags').value = item.custom_hashtags || '';
     document.getElementById('inpTujuanCta').value = item.tujuan_cta || defaultCta;
     document.getElementById('inpStatus').value = item.status || 'Generate';
-    document.getElementById('inpUtmPreview').value = item.utm_link_otomatis || '';
   } else {
     document.getElementById('modalContentTitle').textContent = 'New Content Brief';
     document.getElementById('inpContentId').value = '0';
@@ -2093,7 +2205,6 @@ function openContentModal(editId = 0) {
 function onContentBranchChange(forceHashtagReset = false) {
   const bid = document.getElementById('inpBranchId')?.value || '';
   const b = state.branches.find((x) => x.branch_id === bid);
-  document.getElementById('inpUtmPreview').value = buildUtmClient(b ? b.url_landing_page : '', bid);
 
   const hashInp = document.getElementById('inpCustomHashtags');
   const isNew = Number(document.getElementById('inpContentId')?.value || 0) === 0;
@@ -2622,7 +2733,7 @@ function renderInsightsTimelineChart(rows) {
               title="${escHtml(r.post_date)} • ${escHtml(r.platform)} • ${escHtml(r.post_title)}"
               style="width:100%;max-width:44px;height:${pct}%;border:none;border-radius:12px 12px 6px 6px;cursor:pointer;${colorCss}animation:fyBarRise 0.75s var(--e-p4) backwards;animation-delay:${i * 45}ms;box-shadow:0 4px 12px rgb(0 0 0 / 0.08);"
             ></button>
-            <span style="font-size:11px;font-weight:600;color:var(--fy-faint);white-space:nowrap;">${escHtml(day)} ${isTt ? '🎬' : '📸'}</span>
+            <span style="font-size:11px;font-weight:600;color:var(--fy-faint);white-space:nowrap;display:inline-flex;align-items:center;gap:4px;">${escHtml(day)} ${isTt ? ttIconHtml(11) : igIconHtml(11)}</span>
           </div>
         `;
       }).join('')}
@@ -3124,7 +3235,6 @@ function openStudioModal(id) {
   document.getElementById('studioContentId').value = item.id;
   document.getElementById('studioTitle').textContent = `#${item.id} · ${item.judul_konten || 'Campaign Brief'} (${item.branch_id})`;
   document.getElementById('studioSubtitle').textContent = `${item.pillar_konten || 'Product Showcase'} • ${item.funnel_stage || 'TOFU'} • Publish: ${item.tanggal_tayang} • CTA: ${item.tujuan_cta}`;
-  document.getElementById('studioUtmText').textContent = item.utm_link_otomatis || '';
   document.getElementById('studioIgCaption').value = item.output_ig_caption || '';
   document.getElementById('studioTiktokScript').value = item.output_tiktok_script || '';
   document.getElementById('studioStatusSelect').value = item.status || 'Draft';
@@ -3244,7 +3354,6 @@ function shareStudioToWhatsApp() {
     `🏢 Branch: ${item.nama_cabang || item.branch_id}`,
     `🏛️ Pillar: ${item.pillar_konten || '-'} | 🎯 Funnel: ${item.funnel_stage || '-'}`,
     `📅 Publish Date: ${item.tanggal_tayang}`,
-    `🔗 UTM: ${item.utm_link_otomatis}`,
     '',
     '*INSTAGRAM CAPTION:*',
     document.getElementById('studioIgCaption').value.trim() || '-',
@@ -3288,7 +3397,6 @@ async function saveWorkspaceForm(e) {
       workspace_tagline: document.getElementById('inpWsTagline').value.trim(),
       workspace_industry: document.getElementById('inpWsIndustry').value.trim(),
       app_logo_url: document.getElementById('inpAppLogoUrl').value.trim(),
-      default_domain: document.getElementById('inpDefaultDomain').value.trim(),
       content_language: document.getElementById('inpContentLang').value.trim(),
       pillar_options: document.getElementById('inpPillarOptions').value.trim(),
       funnel_options: document.getElementById('inpFunnelOptions').value.trim(),
@@ -3364,112 +3472,6 @@ async function saveSettingsForm(e) {
     setTimeout(() => { btn.textContent = 'Save API Configuration'; }, 1600);
   } catch (err) {
     btn.textContent = 'Save API Configuration';
-    sayToast(err.message, true);
-  }
-}
-
-function renderAuditTable() {
-  const tbody = document.getElementById('tbodyAudit');
-  if (!tbody) return;
-  const q = state.query;
-  const list = state.audits.filter((a) => !q || `${a.url_halaman} ${a.brand} ${a.catatan_audit}`.toLowerCase().includes(q));
-
-  if (!list.length) {
-    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:34px;color:var(--fy-faint);">No monitored URLs yet. Click <strong>Import Branch URLs</strong> or <strong>+ Add URL</strong>.</td></tr>`;
-    return;
-  }
-
-  tbody.innerHTML = list.map((a, i) => {
-    const code = Number(a.status_http || 0);
-    const pill = code >= 200 && code < 300
-      ? `<span class="fy-tag fy-tag-accent">${code} OK</span>`
-      : code >= 300 && code < 400
-      ? `<span class="fy-tag fy-tag-bmw">${code} Redirect</span>`
-      : code >= 400
-      ? `<span class="fy-tag" style="background:var(--fy-rose-bg);color:var(--fy-rose);">${code} Error</span>`
-      : `<span class="fy-tag" style="background:var(--muted);color:var(--fy-faint);">Unchecked</span>`;
-
-    return `
-      <tr style="--ri:${i};">
-        <td style="max-width:300px;word-break:break-all;">
-          <a href="${escHtml(a.url_halaman)}" target="_blank" rel="noopener" style="color:var(--fy-text);font-weight:600;text-decoration:none;">${highlightText(a.url_halaman, q)} ↗</a>
-        </td>
-        <td>${brandTagHtml(a.brand)}</td>
-        <td>${pill}</td>
-        <td>${a.response_time_ms ? `${escHtml(a.response_time_ms)} ms` : '-'}</td>
-        <td>${escHtml(a.promo_berakhir || '-')}</td>
-        <td style="max-width:280px;font-size:13px;color:var(--muted-foreground);">${escHtml(a.catatan_audit || '-')}</td>
-        <td style="font-size:12px;color:var(--fy-faint);">${escHtml(a.terakhir_dicek || '-')}</td>
-        <td style="white-space:nowrap;">
-          <button type="button" class="fy-btn-sm fy-ghost" onclick="runAuditCheck(${a.id})">Check</button>
-          ${canManageBrandsAndBranches() ? `<button type="button" class="fy-btn-sm" style="background:var(--fy-rose-bg);color:var(--fy-rose);" onclick="deleteAuditRow(${a.id})">✕</button>` : ''}
-        </td>
-      </tr>
-    `;
-  }).join('');
-}
-
-function openAuditModal() {
-  document.getElementById('inpAuditUrl').value = '';
-  document.getElementById('inpAuditBrand').value = getDistinctBrands()[0] || '';
-  document.getElementById('inpAuditPromo').value = '';
-  openModal('modalAudit');
-}
-
-async function submitAuditForm(e) {
-  e.preventDefault();
-  try {
-    const res = await apiCall('save_audit', {
-      url_halaman: document.getElementById('inpAuditUrl').value.trim(),
-      brand: document.getElementById('inpAuditBrand').value.trim() || 'General',
-      promo_berakhir: document.getElementById('inpAuditPromo').value.trim()
-    });
-    closeModal('modalAudit');
-    sayToast(res.message);
-    await loadBootstrapData();
-  } catch (err) {
-    sayToast(err.message, true);
-  }
-}
-
-async function syncBranchLandingPages() {
-  try {
-    const res = await apiCall('sync_branch_urls', {});
-    sayToast(res.message);
-    await loadBootstrapData();
-  } catch (err) {
-    sayToast(err.message, true);
-  }
-}
-
-async function runAuditCheck(id = 0) {
-  const btn = document.getElementById('btnRunAllAudit');
-  if (id === 0 && btn) {
-    btn.disabled = true;
-    btn.textContent = '⏳ Checking...';
-  }
-  try {
-    const res = await apiCall('run_audit', { id });
-    sayToast(res.message);
-    await loadBootstrapData();
-  } catch (err) {
-    sayToast(err.message, true);
-  } finally {
-    if (id === 0 && btn) {
-      btn.disabled = false;
-      btn.textContent = '🩺 Check All Pages';
-    }
-  }
-}
-
-async function deleteAuditRow(id) {
-  const ok = await askConfirm('Remove Audited URL', 'Remove this page from the audit log?', 'Remove');
-  if (!ok) return;
-  try {
-    const res = await apiCall('delete_audit', { id });
-    sayToast(res.message);
-    await loadBootstrapData();
-  } catch (err) {
     sayToast(err.message, true);
   }
 }
@@ -3783,7 +3785,12 @@ async function submitAssetUploadForm(e) {
   btn.textContent = '⏳ Uploading...';
 
   try {
-    const res = await fetch('api.php?action=upload_asset', { method: 'POST', body: fd });
+    const csrf = getCsrfToken();
+    const res = await fetch('api.php?action=upload_asset', {
+      method: 'POST',
+      headers: csrf ? { 'X-CSRF-Token': csrf } : {},
+      body: fd
+    });
     const data = await res.json();
     if (!res.ok || !data.ok) throw new Error(data.error || 'Upload failed');
     closeModal('modalAssetUpload');
@@ -4209,6 +4216,659 @@ async function deleteAutopostRow(id) {
     const res = await apiCall('delete_autopost', { id });
     sayToast(res.message);
     await loadBootstrapData();
+  } catch (err) {
+    sayToast(err.message, true);
+  }
+}
+
+// ============================================================================
+// 13. CAMPAIGN PERFORMANCE (1-MONTH IG & TIKTOK + CPE + LEADERBOARD)
+// ============================================================================
+
+function formatRupiah(amount) {
+  const num = Number(amount || 0);
+  return 'Rp ' + Math.round(num).toLocaleString('id-ID');
+}
+
+function setCampaignMonth(ym) {
+  if (/^\d{4}-\d{2}$/.test(String(ym || ''))) {
+    state.campaignMonth = ym;
+    renderCampaignView();
+  }
+}
+
+function stepCampaignMonth(delta) {
+  const [yStr, mStr] = (state.campaignMonth || new Date().toISOString().slice(0, 7)).split('-');
+  const d = new Date(Number(yStr), Number(mStr) - 1 + delta, 1);
+  const nextYm = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  state.campaignMonth = nextYm;
+  const inp = document.getElementById('inpCampaignMonth');
+  if (inp) inp.value = nextYm;
+  renderCampaignView();
+}
+
+function setCampaignPlatform(plat) {
+  state.campaignPlatform = plat;
+  document.querySelectorAll('[data-cplat]').forEach((b) => {
+    b.classList.toggle('active', b.dataset.cplat === plat);
+  });
+  renderCampaignView();
+}
+
+function getFilteredCampaigns() {
+  const ym = state.campaignMonth || new Date().toISOString().slice(0, 7);
+  const plat = state.campaignPlatform || 'all';
+  const branchFilter = String(document.getElementById('selCampaignBranchFilter')?.value || '').trim().toUpperCase();
+  const q = (state.query || '').trim().toLowerCase();
+
+  return (state.campaigns || []).filter((c) => {
+    if (String(c.post_date || '').slice(0, 7) !== ym) return false;
+    if (plat !== 'all' && String(c.platform) !== plat) return false;
+    if (branchFilter !== '' && String(c.branch_id || '').toUpperCase() !== branchFilter) return false;
+    if (q !== '') {
+      const hay = `${c.branch_id || ''} ${c.nama_cabang || ''} ${c.branch_brand || ''} ${c.sales_name} ${c.post_title} ${c.platform} ${c.content_url} ${c.notes || ''}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+}
+
+function renderCampaignView() {
+  const monthInp = document.getElementById('inpCampaignMonth');
+  if (monthInp && monthInp.value !== state.campaignMonth) {
+    monthInp.value = state.campaignMonth;
+  }
+
+  // Populate sales datalist from existing campaign rows + workspace users
+  const dl = document.getElementById('datalistSalesNames');
+  if (dl) {
+    const names = new Set();
+    (state.campaigns || []).forEach((c) => { if (c.sales_name) names.add(String(c.sales_name).trim()); });
+    (state.users || []).forEach((u) => { if (u.full_name) names.add(String(u.full_name).trim()); });
+    dl.innerHTML = Array.from(names).sort().map((n) => `<option value="${escHtml(n)}"></option>`).join('');
+  }
+
+  const rows = getFilteredCampaigns();
+  let sumLikes = 0, sumViews = 0, sumComments = 0, sumLeads = 0, sumSpend = 0;
+  rows.forEach((r) => {
+    sumLikes += Number(r.likes || 0);
+    sumViews += Number(r.views || 0);
+    sumComments += Number(r.comments || 0);
+    sumLeads += Number(r.leads_count || 0);
+    sumSpend += Number(r.ad_spend || 0);
+  });
+  const sumLvk = sumLikes + sumViews + sumComments;
+  const sumLc = sumLikes + sumComments;
+  const avgCpe = sumLc > 0 ? (sumSpend / sumLc) : 0;
+
+  const [yy, mm] = (state.campaignMonth || '').split('-');
+  const monthDate = (yy && mm) ? new Date(Number(yy), Number(mm) - 1, 1) : new Date();
+  const monthLabel = monthDate.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+
+  const elCount = document.getElementById('campKpiCount');
+  if (!elCount) return;
+  elCount.textContent = rows.length;
+  document.getElementById('campKpiMonthLbl').textContent = `${monthLabel} · ${state.campaignPlatform === 'all' ? 'IG & TikTok' : state.campaignPlatform}`;
+  document.getElementById('campKpiLvk').textContent = sumLvk.toLocaleString('id-ID');
+  document.getElementById('campKpiLvkBreakdown').textContent = `${sumLikes.toLocaleString('id-ID')} Like · ${sumViews.toLocaleString('id-ID')} View · ${sumComments.toLocaleString('id-ID')} Komen`;
+  document.getElementById('campKpiLeads').textContent = sumLeads.toLocaleString('id-ID');
+  document.getElementById('campKpiSpend').textContent = formatRupiah(sumSpend);
+  document.getElementById('campKpiAvgCpe').textContent = `Avg CPE: ${formatRupiah(avgCpe)}`;
+
+  // 1. Leaderboard: 5 Besar CPE Terkecil (Like + Comment > 0, CPE = Spend / (Like + Comment))
+  const cpeWrap = document.getElementById('campaignLeaderboardCpe');
+  const top5Cpe = rows
+    .map((r) => {
+      const likes = Number(r.likes || 0);
+      const comments = Number(r.comments || 0);
+      const lc = likes + comments;
+      const lvk = lc + Number(r.views || 0);
+      const spend = Number(r.ad_spend || 0);
+      const cpe = lc > 0 ? (spend / lc) : 0;
+      return { ...r, lc, lvk, spend, calcCpe: cpe };
+    })
+    .filter((r) => r.lc > 0)
+    .sort((a, b) => a.calcCpe - b.calcCpe || b.lc - a.lc)
+    .slice(0, 5);
+
+  if (cpeWrap) {
+    if (top5Cpe.length === 0) {
+      cpeWrap.innerHTML = `<p style="margin:6px 0;font-size:13px;color:var(--muted-foreground);">Belum ada konten dengan Like/Comment pada ${escHtml(monthLabel)}.</p>`;
+    } else {
+      cpeWrap.innerHTML = top5Cpe.map((r, idx) => {
+        const medal = idx === 0 ? '🥇' : (idx === 1 ? '🥈' : (idx === 2 ? '🥉' : `#${idx + 1}`));
+        const thumbHtml = r.thumbnail_url
+          ? `<img src="${escHtml(r.thumbnail_url)}" alt="Reels Thumbnail" style="width:36px;height:64px;border-radius:8px;object-fit:cover;flex:none;border:1px solid var(--border);">`
+          : `<div style="width:36px;height:64px;border-radius:8px;background:var(--fy-soft);color:var(--fy-text);display:grid;place-items:center;font-weight:700;font-size:11px;flex:none;">${escHtml(getInitials(r.sales_name))}</div>`;
+        return `
+          <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:var(--muted);min-width:0;">
+            <span style="width:26px;text-align:center;font-size:15px;font-weight:800;flex:none;">${medal}</span>
+            ${thumbHtml}
+            <div style="min-width:0;flex:1;">
+              <strong style="display:block;font-size:13px;line-height:1.35;word-break:break-word;">${escHtml(r.sales_name)} · ${escHtml(r.post_title)}</strong>
+              <span style="display:block;font-size:11.5px;color:var(--muted-foreground);margin-top:2px;">${r.branch_id ? escHtml(r.branch_id) + ' · ' : ''}${escHtml(r.platform)} · L+C: ${r.lc.toLocaleString('id-ID')} · Spend: ${formatRupiah(r.spend)}</span>
+            </div>
+            <div style="text-align:right;flex:none;">
+              <span class="fy-tag fy-tag-accent">${formatRupiah(r.calcCpe)}</span>
+              <span style="display:block;font-size:10.5px;color:var(--muted-foreground);margin-top:2px;">CPE</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+  }
+
+  // 2. Top 4 Creative (Akumulasi Like + View + Komen terbanyak per Sales)
+  const creativeWrap = document.getElementById('campaignTopCreatives');
+  const bySales = {};
+  rows.forEach((r) => {
+    const key = String(r.sales_name || 'Unknown').trim();
+    if (!bySales[key]) {
+      bySales[key] = { sales_name: key, count: 0, likes: 0, views: 0, comments: 0, lvk: 0, leads: 0, spend: 0 };
+    }
+    const l = Number(r.likes || 0);
+    const v = Number(r.views || 0);
+    const c = Number(r.comments || 0);
+    bySales[key].count += 1;
+    bySales[key].likes += l;
+    bySales[key].views += v;
+    bySales[key].comments += c;
+    bySales[key].lvk += (l + v + c);
+    bySales[key].leads += Number(r.leads_count || 0);
+    bySales[key].spend += Number(r.ad_spend || 0);
+  });
+
+  const top4Creatives = Object.values(bySales)
+    .sort((a, b) => b.lvk - a.lvk || b.leads - a.leads)
+    .slice(0, 4);
+
+  if (creativeWrap) {
+    if (top4Creatives.length === 0) {
+      creativeWrap.innerHTML = `<p style="margin:6px 0;font-size:13px;color:var(--muted-foreground);">Belum ada data creative pada ${escHtml(monthLabel)}.</p>`;
+    } else {
+      creativeWrap.innerHTML = top4Creatives.map((cr, idx) => `
+        <div style="display:flex;align-items:center;gap:12px;padding:11px 13px;border-radius:14px;background:var(--muted);min-width:0;">
+          <div style="width:34px;height:34px;border-radius:50%;background:var(--fy-800);color:#fff;display:grid;place-items:center;font-weight:800;font-size:13px;flex:none;">#${idx + 1}</div>
+          <div style="min-width:0;flex:1;">
+            <strong style="display:block;font-size:14px;line-height:1.3;word-break:break-word;">${escHtml(cr.sales_name)}</strong>
+            <span style="display:block;font-size:11.5px;color:var(--muted-foreground);margin-top:2px;">${cr.count} konten · ${cr.likes.toLocaleString('id-ID')} Like · ${cr.views.toLocaleString('id-ID')} View · ${cr.comments.toLocaleString('id-ID')} Komen · ${cr.leads} Leads</span>
+          </div>
+          <div style="text-align:right;flex:none;">
+            <strong style="display:block;font-size:15px;color:var(--fy-text);">${cr.lvk.toLocaleString('id-ID')}</strong>
+            <span style="font-size:10.5px;color:var(--muted-foreground);">Total L+V+K</span>
+          </div>
+        </div>
+      `).join('');
+    }
+  }
+
+  // 3. Campaign Content Table
+  document.getElementById('lblCampaignTableSub').textContent = `Performa konten bulan ${monthLabel}`;
+  document.getElementById('lblCampaignCountChip').textContent = `${rows.length} konten`;
+  const tbody = document.getElementById('tbodyCampaigns');
+  if (!tbody) return;
+
+  if (rows.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--muted-foreground);padding:34px;">Belum ada konten campaign pada ${escHtml(monthLabel)}. Klik <strong>+ Input Konten</strong> untuk menambahkan.</td></tr>`;
+    return;
+  }
+
+  const canEdit = canCreateOrEditContent();
+  tbody.innerHTML = rows.map((r) => {
+    const likes = Number(r.likes || 0);
+    const views = Number(r.views || 0);
+    const comments = Number(r.comments || 0);
+    const lvk = likes + views + comments;
+    const lc = likes + comments;
+    const spend = Number(r.ad_spend || 0);
+    const cpe = lc > 0 ? (spend / lc) : 0;
+    const thumb = r.thumbnail_url
+      ? `<img src="${escHtml(r.thumbnail_url)}" alt="Reels Thumbnail" style="width:45px;height:80px;border-radius:10px;object-fit:cover;flex:none;border:1px solid var(--border);">`
+      : `<div style="width:45px;height:80px;border-radius:10px;background:var(--fy-soft);color:var(--fy-text);display:grid;place-items:center;font-weight:700;font-size:11px;flex:none;">${escHtml(r.platform === 'TikTok' ? 'TT' : 'IG')}</div>`;
+    const platBadge = r.platform === 'TikTok'
+      ? `<span class="fy-tag" style="background:rgba(15,23,42,0.08);color:var(--foreground);">TikTok</span>`
+      : `<span class="fy-tag fy-tag-accent">Instagram</span>`;
+
+    return `
+      <tr>
+        <td>
+          <div style="display:flex;align-items:center;gap:11px;min-width:230px;">
+            ${thumb}
+            <div style="min-width:0;">
+              <strong style="display:block;font-size:13.5px;line-height:1.35;word-break:break-word;">${escHtml(r.post_title)}</strong>
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:3px;font-size:11.5px;color:var(--muted-foreground);">
+                ${r.branch_id ? `<span class="fy-tag" style="background:var(--muted);color:var(--foreground);">${escHtml(r.nama_cabang || r.branch_id)}</span>` : ''}
+                ${platBadge}
+                <span>${escHtml(r.post_date)}</span>
+                <a href="${escHtml(r.content_url)}" target="_blank" rel="noopener" style="color:var(--fy-text);font-weight:600;text-decoration:none;">Buka Konten ↗</a>
+              </div>
+            </div>
+          </div>
+        </td>
+        <td><strong>${escHtml(r.sales_name)}</strong></td>
+        <td>
+          <strong style="font-size:14px;">${lvk.toLocaleString('id-ID')}</strong>
+          <div style="font-size:11.5px;color:var(--muted-foreground);white-space:nowrap;">👍 ${likes.toLocaleString('id-ID')} · 👁 ${views.toLocaleString('id-ID')} · 💬 ${comments.toLocaleString('id-ID')}</div>
+        </td>
+        <td><strong style="color:var(--fy-text);">${Number(r.leads_count || 0).toLocaleString('id-ID')}</strong></td>
+        <td style="white-space:nowrap;">${formatRupiah(spend)}</td>
+        <td style="white-space:nowrap;"><strong>${formatRupiah(cpe)}</strong></td>
+        <td>
+          ${canEdit ? `
+            <div style="display:flex;gap:6px;">
+              <button type="button" class="fy-btn-sm fy-ghost" onclick="openCampaignModal(${Number(r.id)})">Edit</button>
+              <button type="button" class="fy-btn-sm" style="background:var(--fy-rose-bg);color:var(--fy-rose);" onclick="deleteCampaign(${Number(r.id)})">Hapus</button>
+            </div>
+          ` : '<span style="font-size:12px;color:var(--muted-foreground);">View only</span>'}
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+function updateCampaignCpePreview() {
+  const likes = Math.max(0, Number(document.getElementById('inpCampLikes')?.value || 0));
+  const comments = Math.max(0, Number(document.getElementById('inpCampComments')?.value || 0));
+  const spend = Math.max(0, Number(document.getElementById('inpCampSpend')?.value || 0));
+  const totalLc = likes + comments;
+  const cpe = totalLc > 0 ? (spend / totalLc) : 0;
+  const lblLvk = document.getElementById('lblCampLvkPreview');
+  const lblCpe = document.getElementById('lblCampCpePreview');
+  if (lblLvk) lblLvk.textContent = `Total Like + Comment: ${totalLc.toLocaleString('id-ID')}`;
+  if (lblCpe) lblCpe.textContent = formatRupiah(cpe);
+}
+
+function openCampaignModal(id = 0) {
+  if (!canCreateOrEditContent()) {
+    sayToast('Your role does not have permission to edit campaign contents.', true);
+    return;
+  }
+  const item = id > 0 ? (state.campaigns || []).find((c) => Number(c.id) === Number(id)) : null;
+  document.getElementById('lblCampaignModalTitle').textContent = item ? '✏️ Edit Konten Campaign' : '⭐ Input Konten Campaign';
+  document.getElementById('inpCampId').value = item ? item.id : 0;
+  document.getElementById('inpCampDate').value = item ? item.post_date : `${state.campaignMonth}-${String(new Date().getDate()).padStart(2, '0')}`;
+  document.getElementById('inpCampBranch').value = item ? (item.branch_id || '') : (state.branches[0]?.branch_id || '');
+  document.getElementById('inpCampPlatform').value = item ? item.platform : 'Instagram';
+  document.getElementById('inpCampSales').value = item ? item.sales_name : '';
+  document.getElementById('inpCampTitle').value = item ? item.post_title : '';
+  document.getElementById('inpCampUrl').value = item ? item.content_url : '';
+  document.getElementById('inpCampThumb').value = item ? (item.thumbnail_url || '') : '';
+  document.getElementById('inpCampLikes').value = item ? Number(item.likes || 0) : 0;
+  document.getElementById('inpCampViews').value = item ? Number(item.views || 0) : 0;
+  document.getElementById('inpCampComments').value = item ? Number(item.comments || 0) : 0;
+  document.getElementById('inpCampLeads').value = item ? Number(item.leads_count || 0) : 0;
+  document.getElementById('inpCampSpend').value = item ? Number(item.ad_spend || 0) : 0;
+  document.getElementById('inpCampNotes').value = item ? (item.notes || '') : '';
+  refreshThumbPreview('previewCampThumb', item ? item.thumbnail_url : '', 'TH');
+  updateCampaignCpePreview();
+  openModal('modalCampaign');
+}
+
+async function submitCampaignForm(e) {
+  e.preventDefault();
+  const btn = document.getElementById('btnSaveCampaign');
+  if (btn) btn.disabled = true;
+  try {
+    const payload = {
+      id: Number(document.getElementById('inpCampId').value || 0),
+      post_date: document.getElementById('inpCampDate').value,
+      branch_id: document.getElementById('inpCampBranch').value,
+      platform: document.getElementById('inpCampPlatform').value,
+      sales_name: document.getElementById('inpCampSales').value.trim(),
+      post_title: document.getElementById('inpCampTitle').value.trim(),
+      content_url: document.getElementById('inpCampUrl').value.trim(),
+      thumbnail_url: document.getElementById('inpCampThumb').value.trim(),
+      likes: Number(document.getElementById('inpCampLikes').value || 0),
+      views: Number(document.getElementById('inpCampViews').value || 0),
+      comments: Number(document.getElementById('inpCampComments').value || 0),
+      leads_count: Number(document.getElementById('inpCampLeads').value || 0),
+      ad_spend: Number(document.getElementById('inpCampSpend').value || 0),
+      notes: document.getElementById('inpCampNotes').value.trim()
+    };
+    const res = await apiCall('save_campaign', payload);
+    closeModal('modalCampaign');
+    sayToast(res.message);
+    await loadBootstrapData();
+  } catch (err) {
+    sayToast(err.message, true);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function deleteCampaign(id) {
+  const ok = await askConfirm('Hapus Konten Campaign', 'Yakin ingin menghapus data performa konten ini?', 'Hapus');
+  if (!ok) return;
+  try {
+    const res = await apiCall('delete_campaign', { id });
+    sayToast(res.message);
+    await loadBootstrapData();
+  } catch (err) {
+    sayToast(err.message, true);
+  }
+}
+
+function exportCampaignsCsv() {
+  const ym = state.campaignMonth || new Date().toISOString().slice(0, 7);
+  window.location.href = `api.php?action=export_campaigns_csv&month=${encodeURIComponent(ym)}`;
+}
+
+// ============================================================================
+// 15. AUTO-FETCH STATISTIK AUTO-POST (IG & TIKTOK)
+// ============================================================================
+
+async function syncAutopostMetrics() {
+  const btn = document.getElementById('btnSyncAutopostMetrics');
+  if (btn) btn.disabled = true;
+  try {
+    const res = await apiCall('sync_autopost_metrics', {});
+    sayToast(res.message || 'Statistik Auto-Post berhasil disinkronkan.');
+    await loadBootstrapData();
+  } catch (err) {
+    sayToast(err.message, true);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+// ============================================================================
+// 16. CONTENT CALENDAR VIEW (SCHEDULED POSTS + CONTENT HUB)
+// ============================================================================
+
+function stepCalendarMonth(delta) {
+  const cur = state.calendarMonth || new Date().toISOString().slice(0, 7);
+  const [y, m] = cur.split('-').map(Number);
+  const dt = new Date(y, m - 1 + delta, 1);
+  const nextYm = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`;
+  setCalendarMonth(nextYm);
+}
+
+function setCalendarMonth(ym) {
+  if (/^\d{4}-\d{2}$/.test(String(ym || ''))) {
+    state.calendarMonth = ym;
+    renderCalendarView();
+  }
+}
+
+function renderCalendarView() {
+  const grid = document.getElementById('calendarGrid');
+  if (!grid) return;
+
+  const ym = state.calendarMonth || new Date().toISOString().slice(0, 7);
+  const monthInp = document.getElementById('inpCalendarMonth');
+  if (monthInp && monthInp.value !== ym) monthInp.value = ym;
+
+  const brSel = document.getElementById('selCalendarBranchFilter');
+  if (brSel) {
+    const prev = brSel.value;
+    brSel.innerHTML = '<option value="">All Branches</option>' +
+      (state.branches || []).map((b) => `<option value="${escHtml(b.branch_id)}">${escHtml(b.nama_cabang)} (${escHtml(b.branch_id)})</option>`).join('');
+    brSel.value = prev;
+  }
+  const branchFilter = (brSel?.value || '').toUpperCase();
+
+  const [year, month] = ym.split('-').map(Number);
+  const firstDay = new Date(year, month - 1, 1);
+  const daysInMonth = new Date(year, month, 0).getDate();
+  const startOffset = (firstDay.getDay() + 6) % 7; // Mon=0 .. Sun=6
+
+  const eventsByDate = {};
+  const addEvent = (dateStr, ev) => {
+    const key = String(dateStr || '').slice(0, 10);
+    if (!key.startsWith(ym)) return;
+    if (!eventsByDate[key]) eventsByDate[key] = [];
+    eventsByDate[key].push(ev);
+  };
+
+  (state.scheduledPosts || []).forEach((p) => {
+    if (branchFilter && String(p.branch_id || '').toUpperCase() !== branchFilter) return;
+    const dStr = p.published_at || p.scheduled_at || p.created_at;
+    addEvent(dStr, {
+      kind: 'autopost',
+      id: p.id,
+      platform: p.platform || 'Instagram',
+      status: p.status || 'Scheduled',
+      title: p.post_title || p.brief_title || 'Auto Post',
+      branch: p.branch_id || ''
+    });
+  });
+
+  (state.contents || []).forEach((c) => {
+    if (branchFilter && String(c.branch_id || '').toUpperCase() !== branchFilter) return;
+    addEvent(c.tanggal_posting, {
+      kind: 'brief',
+      id: c.id,
+      platform: c.platform_target || 'Brief',
+      status: c.status || 'Draft',
+      title: c.judul_konten || 'Content Brief',
+      branch: c.branch_id || ''
+    });
+  });
+
+  const dayHeaders = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+  let html = '<div style="display:grid;grid-template-columns:repeat(7,minmax(130px,1fr));gap:8px;">';
+  dayHeaders.forEach((d) => {
+    html += `<div style="font-size:12px;font-weight:700;color:var(--muted-foreground);padding:6px 8px;text-align:center;">${d}</div>`;
+  });
+
+  for (let i = 0; i < startOffset; i++) {
+    html += '<div style="min-height:108px;border-radius:12px;background:var(--fy-soft);opacity:0.45;"></div>';
+  }
+
+  const todayStr = new Date().toISOString().slice(0, 10);
+  for (let day = 1; day <= daysInMonth; day++) {
+    const dateKey = `${ym}-${String(day).padStart(2, '0')}`;
+    const items = eventsByDate[dateKey] || [];
+    const isToday = dateKey === todayStr;
+
+    html += `<div style="min-height:112px;border:1px solid ${isToday ? 'var(--fy-text)' : 'var(--border)'};border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:5px;background:var(--card);">`;
+    html += `<div style="display:flex;justify-content:space-between;align-items:center;">
+      <strong style="font-size:12.5px;${isToday ? 'color:var(--fy-text);' : ''}">${day}</strong>
+      ${items.length ? `<span style="font-size:10.5px;color:var(--muted-foreground);">${items.length} item</span>` : ''}
+    </div>`;
+
+    items.slice(0, 4).forEach((ev) => {
+      let bg = 'var(--fy-soft)';
+      let color = 'var(--fy-text)';
+      if (ev.kind === 'autopost') {
+        if (ev.status === 'Published') {
+          bg = 'var(--fy-green-bg, #dcfce7)';
+          color = 'var(--fy-green, #166534)';
+        } else if (ev.status === 'Failed') {
+          bg = 'var(--fy-rose-bg)';
+          color = 'var(--fy-rose)';
+        } else {
+          bg = 'var(--fy-amber-bg)';
+          color = 'var(--fy-amber)';
+        }
+      }
+      const icon = ev.kind === 'autopost' ? (ev.platform === 'TikTok' ? ttIconHtml(11) : igIconHtml(11)) : '📝';
+      const clickHandler = ev.kind === 'autopost' ? `openAutopostModal(${Number(ev.id)})` : `openContentModal(${Number(ev.id)})`;
+      html += `<button type="button" onclick="${clickHandler}" title="${escHtml(ev.title)}" style="text-align:left;border:none;border-radius:8px;padding:4px 6px;font-size:11px;line-height:1.25;background:${bg};color:${color};cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+        ${icon} ${escHtml(ev.branch ? ev.branch + ': ' : '')}${escHtml(ev.title)}
+      </button>`;
+    });
+
+    if (items.length > 4) {
+      html += `<span style="font-size:10.5px;color:var(--muted-foreground);">+${items.length - 4} lainnya</span>`;
+    }
+    html += '</div>';
+  }
+  html += '</div>';
+  grid.innerHTML = html;
+}
+
+// ============================================================================
+// 17. WORKSPACE USER ACTIVITY AUDIT LOG
+// ============================================================================
+
+async function loadAuditLogs() {
+  const tbody = document.getElementById('auditLogTableBody');
+  if (tbody) {
+    tbody.innerHTML = '<tr><td colspan="6" style="padding:18px;text-align:center;color:var(--muted-foreground);">Memuat log aktivitas...</td></tr>';
+  }
+  try {
+    const res = await apiCall('get_audit_logs&limit=200');
+    state.auditLogs = res.logs || [];
+    renderAuditLogView();
+  } catch (err) {
+    if (tbody) {
+      tbody.innerHTML = `<tr><td colspan="6" style="padding:18px;text-align:center;color:var(--fy-rose);">${escHtml(err.message)}</td></tr>`;
+    }
+  }
+}
+
+function renderAuditLogView() {
+  const tbody = document.getElementById('auditLogTableBody');
+  if (!tbody) return;
+  const q = (document.getElementById('inpAuditLogSearch')?.value || '').trim().toLowerCase();
+  const rows = (state.auditLogs || []).filter((r) => {
+    if (!q) return true;
+    const hay = `${r.user_name || ''} ${r.user_email || ''} ${r.user_role || ''} ${r.action || ''} ${r.summary || ''} ${r.ip_address || ''}`.toLowerCase();
+    return hay.includes(q);
+  });
+
+  if (rows.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="6" style="padding:20px;text-align:center;color:var(--muted-foreground);">Belum ada catatan aktivitas yang cocok.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = rows.map((r) => `
+    <tr style="border-bottom:1px solid var(--border);">
+      <td style="padding:9px 8px;white-space:nowrap;font-size:12px;color:var(--muted-foreground);">${escHtml(r.created_at || '')}</td>
+      <td style="padding:9px 8px;">
+        <strong>${escHtml(r.user_name || 'System')}</strong>
+        <div style="font-size:11px;color:var(--muted-foreground);">${escHtml(r.user_email || '')}</div>
+      </td>
+      <td style="padding:9px 8px;"><span class="fy-meta-chip">${escHtml(r.user_role || '-')}</span></td>
+      <td style="padding:9px 8px;"><span class="fy-tag fy-tag-accent">${escHtml(r.action || '')}</span></td>
+      <td style="padding:9px 8px;">${escHtml(r.summary || r.entity_type || '-')}</td>
+      <td style="padding:9px 8px;font-size:12px;color:var(--muted-foreground);white-space:nowrap;">${escHtml(r.ip_address || '-')}</td>
+    </tr>
+  `).join('');
+}
+
+// ============================================================================
+// 18. CAMPAIGN EXTERNAL REPORT SHARE LINKS (NO-LOGIN + PASSWORD + EXPIRY)
+// ============================================================================
+
+function openCampaignShareModal() {
+  const ym = state.campaignMonth || new Date().toISOString().slice(0, 7);
+  const mInp = document.getElementById('inpCampShareMonth');
+  const tInp = document.getElementById('inpCampShareTitle');
+  const pwInp = document.getElementById('inpCampSharePw');
+  if (mInp) mInp.value = ym;
+  if (tInp) tInp.value = `Laporan Performa Campaign ${ym}`;
+  if (pwInp) pwInp.value = '';
+
+  const brandSel = document.getElementById('selCampShareBrand');
+  if (brandSel) {
+    const brands = Array.from(new Set((state.branches || []).map((b) => b.brand).filter(Boolean)));
+    brandSel.innerHTML = '<option value="">Semua Brand</option>' + brands.map((b) => `<option value="${escHtml(b)}">${escHtml(b)}</option>`).join('');
+  }
+  const brSel = document.getElementById('selCampShareBranch');
+  if (brSel) {
+    brSel.innerHTML = '<option value="">Semua Cabang</option>' +
+      (state.branches || []).map((b) => `<option value="${escHtml(b.branch_id)}">${escHtml(b.nama_cabang)} (${escHtml(b.branch_id)})</option>`).join('');
+  }
+
+  renderCampaignShareLinks();
+  openModal('modalCampaignShare');
+}
+
+async function submitCampaignShare(e) {
+  e.preventDefault();
+  const btn = document.getElementById('btnCreateCampShare');
+  if (btn) btn.disabled = true;
+  try {
+    const res = await apiCall('create_campaign_share_link', {
+      title: document.getElementById('inpCampShareTitle').value.trim(),
+      month_key: document.getElementById('inpCampShareMonth').value,
+      brand: document.getElementById('selCampShareBrand').value,
+      branch_id: document.getElementById('selCampShareBranch').value,
+      password: document.getElementById('inpCampSharePw').value,
+      expiry_preset: document.getElementById('selCampShareExpiry').value,
+      custom_expires_at: document.getElementById('inpCampShareCustomExp')?.value || ''
+    });
+    sayToast(res.message || 'Link laporan dibuat!');
+    if (res.share_url && navigator.clipboard) {
+      navigator.clipboard.writeText(res.share_url).catch(() => {});
+    }
+    await loadBootstrapData();
+    renderCampaignShareLinks();
+  } catch (err) {
+    sayToast(err.message, true);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+function renderCampaignShareLinks() {
+  const wrap = document.getElementById('campaignShareLinksList');
+  if (!wrap) return;
+  const links = state.campaignShareLinks || [];
+  if (links.length === 0) {
+    wrap.innerHTML = '<p style="margin:0;font-size:13px;color:var(--muted-foreground);">Belum ada link laporan eksternal yang dibuat.</p>';
+    return;
+  }
+
+  const base = state.campaignReportBaseUrl || 'campaign_report.php?t=';
+  wrap.innerHTML = links.map((l) => {
+    const fullUrl = base + encodeURIComponent(l.share_token || '');
+    const revoked = Number(l.is_revoked || 0) === 1;
+    const hasPw = Number(l.has_password || 0) === 1;
+    const expTxt = l.expires_at ? `Exp: ${escHtml(l.expires_at)}` : 'Tanpa batas waktu';
+    return `
+      <div style="border:1px solid var(--border);border-radius:12px;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;${revoked ? 'opacity:0.55;' : ''}">
+        <div style="min-width:0;flex:1;">
+          <div style="font-weight:700;font-size:13px;">
+            ${escHtml(l.title || '')}
+            ${hasPw ? '<span class="fy-meta-chip" style="margin-left:6px;">🔒 Password</span>' : ''}
+            ${revoked ? '<span class="fy-tag" style="margin-left:6px;background:var(--fy-rose-bg);color:var(--fy-rose);">Nonaktif</span>' : ''}
+          </div>
+          <div style="font-size:11.5px;color:var(--muted-foreground);margin-top:2px;">
+            Periode: ${escHtml(l.month_key || '')}
+            ${l.brand ? ' · Brand: ' + escHtml(l.brand) : ''}
+            ${l.branch_id ? ' · Cabang: ' + escHtml(l.branch_id) : ''}
+            · ${expTxt} · ${Number(l.access_count || 0)}x dibuka
+          </div>
+        </div>
+        <div style="display:flex;gap:6px;flex:none;">
+          ${!revoked ? `<button type="button" class="fy-btn-pill fy-ghost" style="height:32px;padding:0 10px;font-size:12px;" onclick="copyCampaignReportUrl('${escHtml(fullUrl)}')">📋 Copy</button>` : ''}
+          ${!revoked ? `<a href="${escHtml(fullUrl)}" target="_blank" rel="noopener" class="fy-btn-pill fy-ghost" style="height:32px;padding:0 10px;font-size:12px;text-decoration:none;display:inline-flex;align-items:center;">↗ Buka</a>` : ''}
+          ${!revoked ? `<button type="button" class="fy-btn-pill fy-ghost" style="height:32px;padding:0 10px;font-size:12px;color:var(--fy-rose);" onclick="revokeCampaignShareLink(${Number(l.id)})">Nonaktifkan</button>` : ''}
+          <button type="button" class="fy-btn-pill fy-ghost" style="height:32px;padding:0 10px;font-size:12px;" onclick="deleteCampaignShareLink(${Number(l.id)})">🗑️</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function copyCampaignReportUrl(url) {
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(url).then(() => sayToast('Link laporan disalin ke clipboard!')).catch(() => sayToast(url));
+  } else {
+    sayToast(url);
+  }
+}
+
+async function revokeCampaignShareLink(id) {
+  try {
+    const res = await apiCall('revoke_campaign_share_link', { id });
+    sayToast(res.message);
+    await loadBootstrapData();
+    renderCampaignShareLinks();
+  } catch (err) {
+    sayToast(err.message, true);
+  }
+}
+
+async function deleteCampaignShareLink(id) {
+  try {
+    const res = await apiCall('delete_campaign_share_link', { id });
+    sayToast(res.message);
+    await loadBootstrapData();
+    renderCampaignShareLinks();
   } catch (err) {
     sayToast(err.message, true);
   }

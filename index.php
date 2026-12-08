@@ -7,7 +7,9 @@ require_once __DIR__ . '/app/MasterDatabase.php';
 require_once __DIR__ . '/app/Database.php';
 require_once __DIR__ . '/app/TenantManager.php';
 require_once __DIR__ . '/app/Auth.php';
+require_once __DIR__ . '/app/Security.php';
 
+\App\Security::sendHeaders();
 \App\Auth::startSession();
 if (!\App\Auth::isLoggedIn()) {
     $showLanding = \App\MasterDatabase::getSetting('PUBLIC_LANDING_ENABLED', '0') === '1';
@@ -28,6 +30,7 @@ try {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="<?= htmlspecialchars(\App\Auth::csrfToken(), ENT_QUOTES, 'UTF-8') ?>">
   <title>Branchly — AI Multi-Brand &amp; Branch Hub</title>
   <script>
     (function () {
@@ -41,17 +44,18 @@ try {
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/css/app.css?v=8.0">
+  <link rel="stylesheet" href="assets/css/app.css?v=8.7">
 </head>
 <body>
 
 <div class="fy-root" id="fyRoot">
-  <div class="fy-shell">
+  <div class="fy-shell" id="fyShell">
+    <div id="sidebarMobileBackdrop" class="fy-sidebar-backdrop" onclick="toggleSidebar(false)"></div>
 
     <!-- ===================================================================
          LEFT FLOATING SIDEBAR ISLAND (rounded-[26px])
          =================================================================== -->
-    <aside class="fy-sidebar fy-scroll" aria-label="Primary Navigation">
+    <aside class="fy-sidebar fy-scroll" id="fySidebar" aria-label="Primary Navigation">
       <div class="fy-logo-row" style="cursor:pointer;" onclick="openQuickRenameModal()" title="Click to customize Application Name & Logo">
         <div id="sidebarAppLogoWrap" style="width:40px;height:40px;border-radius:11px;display:grid;place-items:center;overflow:hidden;flex:none;">
           <svg viewBox="0 0 32 32" width="38" height="38" fill="none" stroke="currentColor" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round" style="color:var(--fy-mark);" aria-hidden="true">
@@ -96,6 +100,12 @@ try {
             </button>
           </li>
           <li>
+            <button type="button" class="fy-nav-btn fy-focus-in" data-view="calendar" onclick="switchView('calendar')">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+              <span>Calendar</span>
+            </button>
+          </li>
+          <li>
             <button type="button" class="fy-nav-btn fy-focus-in" data-view="assets" onclick="switchView('assets')">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
               <span>Asset Bank</span>
@@ -110,9 +120,10 @@ try {
             </button>
           </li>
           <li>
-            <button type="button" class="fy-nav-btn fy-focus-in" data-view="audit" onclick="switchView('audit')">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
-              <span>Website Audit</span>
+            <button type="button" class="fy-nav-btn fy-focus-in" data-view="campaign" onclick="switchView('campaign')">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+              <span>Campaign</span>
+              <span id="navCountCampaigns" style="margin-left:auto;font-size:12px;color:var(--fy-faint);">0</span>
             </button>
           </li>
         </ul>
@@ -141,6 +152,12 @@ try {
             </button>
           </li>
           <li>
+            <button type="button" class="fy-nav-btn fy-focus-in" data-view="activitylog" onclick="switchView('activitylog')">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+              <span>Activity Log</span>
+            </button>
+          </li>
+          <li>
             <button type="button" class="fy-nav-btn fy-focus-in" data-view="settings" onclick="switchView('settings')">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
               <span>App Settings</span>
@@ -150,16 +167,16 @@ try {
       </div>
 
       <!-- FERNLY SWIRL SIDEBAR CARD -->
-      <div class="fy-swirl" style="margin:auto 18px 0;border-radius:20px;padding:18px 16px 16px;">
+      <div class="fy-swirl" style="flex:none;margin:10px 18px 0;border-radius:20px;padding:14px 16px;">
         <span style="display:grid;width:28px;height:28px;place-items:center;border-radius:50%;background:#eef6f1;color:#071a10;">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>
         </span>
-        <p style="margin:12px 0 0;font-size:18px;font-weight:600;line-height:1.2;letter-spacing:-0.02em;">AI Content Queue</p>
-        <p style="margin:6px 0 0;font-size:12px;color:#b9d4c3;" id="sidebarSwirlSub">0 queued · 0% shipped</p>
-        <div style="margin-top:12px;height:6px;overflow:hidden;border-radius:999px;background:rgb(238 246 241 / 0.18);">
+        <p style="margin:10px 0 0;font-size:16.5px;font-weight:600;line-height:1.2;letter-spacing:-0.02em;">AI Content Queue</p>
+        <p style="margin:4px 0 0;font-size:12px;color:#b9d4c3;" id="sidebarSwirlSub">0 queued · 0% shipped</p>
+        <div style="margin-top:10px;height:6px;overflow:hidden;border-radius:999px;background:rgb(238 246 241 / 0.18);">
           <div id="sidebarSprintBar" style="height:100%;width:0%;border-radius:999px;background:#eef6f1;transition:width 0.8s var(--e-out);"></div>
         </div>
-        <button type="button" onclick="runGenerateQueue()" style="margin-top:16px;width:100%;border:none;border-radius:999px;background:var(--fy-800);color:#eef6f1;padding:10px;font-family:inherit;font-size:13.5px;font-weight:600;cursor:pointer;transition:background 0.2s ease;">
+        <button type="button" onclick="runGenerateQueue()" style="margin-top:12px;width:100%;border:none;border-radius:999px;background:var(--fy-800);color:#eef6f1;padding:9px;font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;transition:background 0.2s ease;">
           Run AI Queue
         </button>
       </div>
@@ -172,17 +189,26 @@ try {
 
       <!-- FLOATING PILL TOPBAR -->
       <header class="fy-topbar">
-        <form role="search" class="fy-search-wrap" onsubmit="event.preventDefault()">
+        <button type="button" id="btnSidebarToggle" class="fy-circle-btn fy-focus" onclick="toggleSidebar()" aria-label="Toggle Sidebar" title="Sembunyikan / Tampilkan Sidebar" style="flex:none;width:40px;height:40px;">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="3"/><line x1="9" y1="4" x2="9" y2="20"/></svg>
+        </button>
+
+        <form role="search" id="globalSearchWrap" class="fy-search-wrap" style="display:none;" onsubmit="event.preventDefault()">
           <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
           <input
             type="search"
             id="globalSearchInput"
             class="fy-search-input"
             autocomplete="off"
-            placeholder="Search titles, pillars, funnels, branches... (press /)"
+            placeholder="Search assets, brands, tags... (press /)"
             oninput="handleGlobalSearch(this.value)"
           >
         </form>
+
+        <div id="liveClockChip" class="fy-chip" style="height:38px;display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:600;color:var(--foreground);background:var(--card);border:1px solid var(--border);white-space:nowrap;flex-shrink:0;" aria-live="off">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="color:var(--fy-text);flex:none;" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          <span id="lblLiveDateTime"></span>
+        </div>
 
         <div style="margin-left:auto;display:flex;align-items:center;gap:10px;">
           <button type="button" class="fy-chip fy-focus" onclick="openQuickRenameModal()" title="Edit Custom Application Name & Logo" style="display:none;" id="btnTopRenameApp">
@@ -230,8 +256,8 @@ try {
                 <div id="userSwitcherList" style="display:grid;gap:6px;max-height:220px;overflow-y:auto;margin-bottom:10px;"></div>
               </div>
               <div style="display:flex;gap:8px;padding-top:10px;border-top:1px solid var(--border);">
-                <button type="button" class="fy-btn-sm fy-ghost" style="flex:1;justify-content:center;" onclick="openChangePasswordModal()">🔑 Password</button>
-                <a href="login.php?logout=1" class="fy-btn-sm" style="flex:1;justify-content:center;text-decoration:none;background:var(--fy-rose-bg);color:var(--fy-rose);display:inline-flex;align-items:center;">🚪 Sign Out</a>
+                <button type="button" class="fy-btn-sm fy-ghost" style="flex:1;justify-content:center;display:inline-flex;align-items:center;gap:6px;" onclick="openChangePasswordModal()"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg><span>Password</span></button>
+                <a href="login.php?logout=1" class="fy-btn-sm" style="flex:1;justify-content:center;gap:6px;text-decoration:none;background:var(--fy-rose-bg);color:var(--fy-rose);display:inline-flex;align-items:center;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg><span>Sign Out</span></a>
               </div>
             </div>
           </div>
@@ -474,17 +500,17 @@ try {
               <p class="fy-view-sub">1-Month published content analytics across Instagram &amp; TikTok — enter manually or auto-populate with AI.</p>
             </div>
             <div style="display:flex;flex-wrap:wrap;gap:10px;">
-              <button type="button" class="fy-btn-pill fy-primary fy-magnetic fy-focus" onclick="openInsightModal()">
-                <span>✍️ + Log Post Metrics</span>
+              <button type="button" class="fy-btn-pill fy-primary fy-magnetic fy-focus" style="display:inline-flex;align-items:center;gap:8px;" onclick="openInsightModal()">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg><span>+ Log Post Metrics</span>
               </button>
-              <button type="button" class="fy-btn-pill fy-ghost fy-magnetic fy-focus" onclick="openAiInsightsModal()">
-                <span>✨ AI Auto-Fill / Import</span>
+              <button type="button" class="fy-btn-pill fy-ghost fy-magnetic fy-focus" style="display:inline-flex;align-items:center;gap:8px;" onclick="openAiInsightsModal()">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.912 5.813a2 2 0 0 0 1.275 1.275L21 12l-5.813 1.912a2 2 0 0 0-1.275 1.275L12 21l-1.912-5.813a2 2 0 0 0-1.275-1.275L3 12l5.813-1.912a2 2 0 0 0 1.275-1.275L12 3z"/></svg><span>AI Auto-Fill / Import</span>
               </button>
-              <button type="button" class="fy-btn-pill fy-ghost fy-focus" id="btnAiMonthlySummary" onclick="runAiMonthlySummary()">
-                <span>🧠 AI Monthly Summary</span>
+              <button type="button" class="fy-btn-pill fy-ghost fy-focus" style="display:inline-flex;align-items:center;gap:8px;" id="btnAiMonthlySummary" onclick="runAiMonthlySummary()">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg><span>AI Monthly Summary</span>
               </button>
-              <button type="button" class="fy-btn-pill fy-ghost fy-focus" onclick="exportMonthlyInsightsCsv()">
-                <span>Export CSV</span>
+              <button type="button" class="fy-btn-pill fy-ghost fy-focus" style="display:inline-flex;align-items:center;gap:8px;" onclick="exportMonthlyInsightsCsv()">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span>Export CSV</span>
               </button>
             </div>
           </div>
@@ -500,8 +526,8 @@ try {
 
               <div class="fy-seg-group fy-noscroll" role="group" aria-label="Platform Filter">
                 <button type="button" class="fy-seg-btn active" data-pfilter="all" onclick="setInsightsPlatformFilter('all')">All Platforms</button>
-                <button type="button" class="fy-seg-btn" data-pfilter="Instagram" onclick="setInsightsPlatformFilter('Instagram')">📸 Instagram</button>
-                <button type="button" class="fy-seg-btn" data-pfilter="TikTok" onclick="setInsightsPlatformFilter('TikTok')">🎬 TikTok</button>
+                <button type="button" class="fy-seg-btn" data-pfilter="Instagram" style="display:inline-flex;align-items:center;gap:6px;" onclick="setInsightsPlatformFilter('Instagram')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/></svg><span>Instagram</span></button>
+                <button type="button" class="fy-seg-btn" data-pfilter="TikTok" style="display:inline-flex;align-items:center;gap:6px;" onclick="setInsightsPlatformFilter('TikTok')"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.28 0 .54.04.79.1V9.01a6.33 6.33 0 0 0-.79-.05 6.34 6.34 0 0 0-6.34 6.34 6.34 6.34 0 0 0 6.34 6.34 6.34 6.34 0 0 0 6.33-6.34V8.69a8.18 8.18 0 0 0 4.78 1.52V6.76a4.85 4.85 0 0 1-1.01-.07z"/></svg><span>TikTok</span></button>
               </div>
             </div>
 
@@ -521,11 +547,11 @@ try {
             </div>
             <div style="margin-top:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;">
               <div style="background:rgb(255 255 255 / 0.1);border-radius:14px;padding:12px 14px;font-size:13.5px;">
-                <strong style="display:block;margin-bottom:4px;">📸 Instagram Takeaway</strong>
+                <strong style="display:flex;align-items:center;gap:6px;margin-bottom:4px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/></svg><span>Instagram Takeaway</span></strong>
                 <span id="aiSumIg" style="color:#e2f1e8;"></span>
               </div>
               <div style="background:rgb(255 255 255 / 0.1);border-radius:14px;padding:12px 14px;font-size:13.5px;">
-                <strong style="display:block;margin-bottom:4px;">🎬 TikTok Takeaway</strong>
+                <strong style="display:flex;align-items:center;gap:6px;margin-bottom:4px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.28 0 .54.04.79.1V9.01a6.33 6.33 0 0 0-.79-.05 6.34 6.34 0 0 0-6.34 6.34 6.34 6.34 0 0 0 6.34 6.34 6.34 6.34 0 0 0 6.33-6.34V8.69a8.18 8.18 0 0 0 4.78 1.52V6.76a4.85 4.85 0 0 1-1.01-.07z"/></svg><span>TikTok Takeaway</span></strong>
                 <span id="aiSumTt" style="color:#e2f1e8;"></span>
               </div>
               <div style="background:rgb(255 255 255 / 0.1);border-radius:14px;padding:12px 14px;font-size:13.5px;">
@@ -668,14 +694,17 @@ try {
               <p class="fy-view-sub">Publish instantly or schedule Instagram (Feed, Reels, Story) &amp; TikTok posts directly from your Content Hub briefs and Asset Bank.</p>
             </div>
             <div style="display:flex;flex-wrap:wrap;gap:10px;">
-              <button type="button" class="fy-btn-pill fy-primary fy-magnetic fy-focus" onclick="openAutopostModal()">
-                <span>🚀 + Compose / Schedule Post</span>
+              <button type="button" class="fy-btn-pill fy-primary fy-magnetic fy-focus" style="display:inline-flex;align-items:center;gap:8px;" onclick="openAutopostModal()">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg><span>+ Compose / Schedule Post</span>
               </button>
-              <button type="button" class="fy-btn-pill fy-ghost fy-focus" onclick="runDueAutopostsNow()">
-                <span>⚡ Run Due Queue</span>
+              <button type="button" class="fy-btn-pill fy-ghost fy-focus" style="display:inline-flex;align-items:center;gap:8px;" onclick="runDueAutopostsNow()">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg><span>Run Due Queue</span>
               </button>
-              <button type="button" class="fy-btn-pill fy-ghost fy-focus" onclick="switchView('settings');switchSettingsTab('integrations');">
-                <span>⚙️ Social API Config</span>
+              <button type="button" class="fy-btn-pill fy-ghost fy-focus" style="display:inline-flex;align-items:center;gap:8px;" id="btnSyncAutopostMetrics" onclick="syncAutopostMetrics()">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg><span>Sync Statistik IG/TikTok</span>
+              </button>
+              <button type="button" class="fy-btn-pill fy-ghost fy-focus" style="display:inline-flex;align-items:center;gap:8px;" onclick="switchView('settings');switchSettingsTab('integrations');">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>Social API Config</span>
               </button>
             </div>
           </div>
@@ -738,17 +767,11 @@ try {
               <p class="fy-view-sub">Centralized Brand &amp; Branch creative vault integrated with Google Drive API — upload, rename, delete &amp; batch-share externally with password and expiration controls.</p>
             </div>
             <div style="display:flex;flex-wrap:wrap;gap:10px;">
-              <button type="button" class="fy-btn-pill fy-primary fy-magnetic fy-focus" onclick="openAssetUploadModal()">
-                <span>📤 + Upload Asset(s)</span>
+              <button type="button" class="fy-btn-pill fy-primary fy-magnetic fy-focus" style="display:inline-flex;align-items:center;gap:8px;" onclick="openAssetUploadModal()">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg><span>+ Upload Asset(s)</span>
               </button>
-              <button type="button" class="fy-btn-pill fy-ghost fy-magnetic fy-focus" id="btnBatchShareTop" onclick="openShareAssetsModal()">
-                <span>🔗 Batch Share (<span id="lblSelectedAssetsCount">0</span>)</span>
-              </button>
-              <button type="button" class="fy-btn-pill fy-ghost fy-focus" id="btnPullGdrive" onclick="pullFromGoogleDrive()">
-                <span>☁️ Pull from Google Drive</span>
-              </button>
-              <button type="button" class="fy-btn-pill fy-ghost fy-focus" onclick="switchView('settings');switchSettingsTab('integrations');">
-                <span>⚙️ Drive API</span>
+              <button type="button" class="fy-btn-pill fy-ghost fy-magnetic fy-focus" style="display:inline-flex;align-items:center;gap:8px;" id="btnBatchShareTop" onclick="openShareAssetsModal()">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><span>Batch Share (<span id="lblSelectedAssetsCount">0</span>)</span>
               </button>
             </div>
           </div>
@@ -765,10 +788,10 @@ try {
 
               <div class="fy-seg-group fy-noscroll" role="group" aria-label="Asset Type Filter">
                 <button type="button" class="fy-seg-btn active" data-atype="all" onclick="setAssetTypeFilter('all')">All</button>
-                <button type="button" class="fy-seg-btn" data-atype="Image" onclick="setAssetTypeFilter('Image')">🖼️ Images</button>
-                <button type="button" class="fy-seg-btn" data-atype="Video" onclick="setAssetTypeFilter('Video')">🎬 Videos</button>
-                <button type="button" class="fy-seg-btn" data-atype="Document" onclick="setAssetTypeFilter('Document')">📄 Docs</button>
-                <button type="button" class="fy-seg-btn" data-atype="Design" onclick="setAssetTypeFilter('Design')">🎨 Design</button>
+                <button type="button" class="fy-seg-btn" data-atype="Image" style="display:inline-flex;align-items:center;gap:6px;" onclick="setAssetTypeFilter('Image')"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg><span>Images</span></button>
+                <button type="button" class="fy-seg-btn" data-atype="Video" style="display:inline-flex;align-items:center;gap:6px;" onclick="setAssetTypeFilter('Video')"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg><span>Videos</span></button>
+                <button type="button" class="fy-seg-btn" data-atype="Document" style="display:inline-flex;align-items:center;gap:6px;" onclick="setAssetTypeFilter('Document')"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg><span>Docs</span></button>
+                <button type="button" class="fy-seg-btn" data-atype="Design" style="display:inline-flex;align-items:center;gap:6px;" onclick="setAssetTypeFilter('Design')"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg><span>Design</span></button>
               </div>
             </div>
 
@@ -809,6 +832,115 @@ try {
                   </tr>
                 </thead>
                 <tbody id="tbodyShareLinks"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===============================================================
+             VIEW: CAMPAIGN PERFORMANCE (1-MONTH IG & TIKTOK + CPE + LEADERBOARD)
+             =============================================================== -->
+        <div id="view-campaign" class="fy-view-pane">
+          <div class="fy-view-head">
+            <div>
+              <h1 class="fy-rise-h1" data-rise="Campaign">Campaign</h1>
+              <p class="fy-view-sub">Performa konten 1 bulan (IG &amp; TikTok), biaya Ads, CPE otomatis, Leaderboard 5 Besar CPE terkecil, dan 4 Creative terbaik.</p>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
+              <div style="display:inline-flex;align-items:center;gap:4px;background:var(--card);border-radius:999px;padding:4px 8px;box-shadow:var(--fy-shadow);">
+                <button type="button" class="fy-circle-btn" style="width:32px;height:32px;" onclick="stepCampaignMonth(-1)" title="Bulan Sebelumnya">‹</button>
+                <input type="month" id="inpCampaignMonth" class="fy-input" style="height:34px;border:none;background:transparent;padding:0 6px;font-weight:700;width:auto;" onchange="setCampaignMonth(this.value)">
+                <button type="button" class="fy-circle-btn" style="width:32px;height:32px;" onclick="stepCampaignMonth(1)" title="Bulan Berikutnya">›</button>
+              </div>
+
+              <div class="fy-seg-group fy-noscroll" role="group" aria-label="Campaign Platform Filter">
+                <button type="button" class="fy-seg-btn active" data-cplat="all" onclick="setCampaignPlatform('all')">All</button>
+                <button type="button" class="fy-seg-btn" data-cplat="Instagram" onclick="setCampaignPlatform('Instagram')">Instagram</button>
+                <button type="button" class="fy-seg-btn" data-cplat="TikTok" onclick="setCampaignPlatform('TikTok')">TikTok</button>
+              </div>
+
+              <select id="selCampaignBranchFilter" class="fy-input" style="height:40px;width:auto;border-radius:999px;background:var(--card);border:none;box-shadow:var(--fy-shadow);padding:0 14px;" onchange="renderCampaignView()">
+                <option value="">All Branches</option>
+              </select>
+
+              <button type="button" class="fy-btn-pill fy-ghost fy-focus" onclick="openCampaignShareModal()">🔗 Share Laporan</button>
+              <button type="button" class="fy-btn-pill fy-ghost fy-focus" onclick="exportCampaignsCsv()">📥 Export CSV</button>
+              <button type="button" class="fy-btn-pill fy-primary fy-magnetic fy-focus" onclick="openCampaignModal()">+ Input Konten</button>
+            </div>
+          </div>
+
+          <!-- Month KPI Summary Strip -->
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin-bottom:18px;">
+            <article class="fy-card fy-hero" style="display:flex;flex-direction:column;min-height:132px;">
+              <span style="font-size:13px;font-weight:600;opacity:0.9;">Total Konten Bulan Ini</span>
+              <strong id="campKpiCount" style="margin:auto 0 4px;font-size:38px;line-height:1;letter-spacing:-0.03em;">0</strong>
+              <span id="campKpiMonthLbl" style="font-size:12px;color:#b9e6cb;">IG &amp; TikTok</span>
+            </article>
+            <article class="fy-card" style="display:flex;flex-direction:column;min-height:132px;">
+              <span style="font-size:13px;font-weight:600;color:var(--muted-foreground);">Akumulasi Like + View + Komen</span>
+              <strong id="campKpiLvk" style="margin:auto 0 4px;font-size:32px;line-height:1;letter-spacing:-0.03em;">0</strong>
+              <span id="campKpiLvkBreakdown" style="font-size:12px;color:var(--muted-foreground);">0 Like · 0 View · 0 Komen</span>
+            </article>
+            <article class="fy-card" style="display:flex;flex-direction:column;min-height:132px;">
+              <span style="font-size:13px;font-weight:600;color:var(--muted-foreground);">Total Leads</span>
+              <strong id="campKpiLeads" style="margin:auto 0 4px;font-size:36px;line-height:1;letter-spacing:-0.03em;color:var(--fy-text);">0</strong>
+              <span style="font-size:12px;color:var(--muted-foreground);">Dari seluruh konten bulan ini</span>
+            </article>
+            <article class="fy-card" style="display:flex;flex-direction:column;min-height:132px;">
+              <span style="font-size:13px;font-weight:600;color:var(--muted-foreground);">Total Ads Spend &amp; Avg CPE</span>
+              <strong id="campKpiSpend" style="margin:auto 0 4px;font-size:26px;line-height:1.1;letter-spacing:-0.03em;">Rp 0</strong>
+              <span id="campKpiAvgCpe" style="font-size:12px;color:var(--muted-foreground);">Avg CPE: Rp 0</span>
+            </article>
+          </div>
+
+          <!-- Leaderboards Row: 5 Besar CPE Terkecil + 4 Creative Terbanyak -->
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:16px;margin-bottom:18px;">
+            <section class="fy-card" style="min-width:0;display:grid;gap:12px;align-content:start;">
+              <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                <div style="min-width:0;flex:1;">
+                  <h2 style="margin:0;font-size:17px;font-weight:700;">🏆 Leaderboard CPE Terkecil (5 Besar)</h2>
+                  <p style="margin:2px 0 0;font-size:12.5px;color:var(--muted-foreground);">Konten paling efisien berdasarkan Spend : (Like + Comment).</p>
+                </div>
+                <span class="fy-tag fy-tag-accent" style="flex:none;">Top 5 CPE</span>
+              </div>
+              <div id="campaignLeaderboardCpe" style="min-width:0;display:grid;gap:8px;"></div>
+            </section>
+
+            <section class="fy-card" style="min-width:0;display:grid;gap:12px;align-content:start;">
+              <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                <div style="min-width:0;flex:1;">
+                  <h2 style="margin:0;font-size:17px;font-weight:700;">🔥 4 Creative Terbaik (Akumulasi L+V+K)</h2>
+                  <p style="margin:2px 0 0;font-size:12.5px;color:var(--muted-foreground);">Akumulasi jumlah Like + View + Komen terbanyak per Sales / Creative.</p>
+                </div>
+                <span class="fy-tag" style="background:var(--fy-amber-bg);color:var(--fy-amber);flex:none;">Top 4 Creative</span>
+              </div>
+              <div id="campaignTopCreatives" style="min-width:0;display:grid;gap:8px;"></div>
+            </section>
+          </div>
+
+          <!-- Content Performance Table -->
+          <div class="fy-card" style="padding:0;overflow:hidden;">
+            <div style="padding:16px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+              <div>
+                <strong style="font-size:16px;">Daftar Performa Konten Campaign</strong>
+                <span style="display:block;font-size:12px;color:var(--fy-faint);" id="lblCampaignTableSub">Menampilkan konten bulan terpilih</span>
+              </div>
+              <span id="lblCampaignCountChip" class="fy-meta-chip">0 konten</span>
+            </div>
+            <div class="fy-table-wrap">
+              <table class="fy-table">
+                <thead>
+                  <tr>
+                    <th>Thumbnail &amp; Konten</th>
+                    <th>Nama Sales</th>
+                    <th>Like + View + Komen</th>
+                    <th>Leads</th>
+                    <th>Nominal Ads</th>
+                    <th>CPE</th>
+                    <th>Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="tbodyCampaigns"></tbody>
               </table>
             </div>
           </div>
@@ -879,39 +1011,67 @@ try {
         </div>
 
         <!-- ===============================================================
-             VIEW 7: WEBSITE AUDIT LOG
+             VIEW: CONTENT CALENDAR VIEW (SCHEDULED + CONTENT BRIEF)
              =============================================================== -->
-        <div id="view-audit" class="fy-view-pane">
+        <div id="view-calendar" class="fy-view-pane">
           <div class="fy-view-head">
             <div>
-              <h1 class="fy-rise-h1" data-rise="Website Audit">Website Audit</h1>
-              <p class="fy-view-sub">Monitor branch landing page HTTP health, server response latency, and campaign expiration dates.</p>
+              <h1 class="fy-rise-h1" data-rise="Content Calendar">Content Calendar</h1>
+              <p class="fy-view-sub">Kalender jadwal tayang gabungan dari Auto Post &amp; Content Hub seluruh cabang.</p>
             </div>
-            <div style="display:flex;flex-wrap:wrap;gap:10px;">
-              <button type="button" class="fy-btn-pill fy-primary fy-magnetic fy-focus" id="btnRunAllAudit" onclick="runAuditCheck(0)">🩺 Check All Pages</button>
-              <button type="button" class="fy-btn-pill fy-ghost fy-focus" onclick="syncBranchLandingPages()">Import Branch URLs</button>
-              <button type="button" class="fy-btn-pill fy-ghost fy-focus" onclick="openAuditModal()">+ Add URL</button>
+            <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
+              <div style="display:inline-flex;align-items:center;gap:4px;background:var(--card);border-radius:999px;padding:4px 8px;box-shadow:var(--fy-shadow);">
+                <button type="button" class="fy-circle-btn" style="width:32px;height:32px;" onclick="stepCalendarMonth(-1)" title="Bulan Sebelumnya">‹</button>
+                <input type="month" id="inpCalendarMonth" class="fy-input" style="height:34px;border:none;background:transparent;padding:0 6px;font-weight:700;width:auto;" onchange="setCalendarMonth(this.value)">
+                <button type="button" class="fy-circle-btn" style="width:32px;height:32px;" onclick="stepCalendarMonth(1)" title="Bulan Berikutnya">›</button>
+              </div>
+              <select id="selCalendarBranchFilter" class="fy-input" style="height:40px;width:auto;border-radius:999px;background:var(--card);border:none;box-shadow:var(--fy-shadow);padding:0 14px;" onchange="renderCalendarView()">
+                <option value="">All Branches</option>
+              </select>
+              <button type="button" class="fy-btn-pill fy-primary fy-focus" onclick="openAutopostModal()">+ Jadwalkan Post</button>
             </div>
           </div>
 
-          <div class="fy-card" style="padding:0;overflow:hidden;">
-            <div class="fy-table-wrap">
-              <table class="fy-table">
-                <thead>
-                  <tr>
-                    <th>Page URL</th>
-                    <th>Brand</th>
-                    <th>HTTP Status</th>
-                    <th>Latency</th>
-                    <th>Promo Ends</th>
-                    <th>Audit Notes</th>
-                    <th>Last Checked</th>
-                    <th>Actions</th>
-                  </tr>
-                </thead>
-                <tbody id="tbodyAudit"></tbody>
-              </table>
+          <div class="fy-card" style="padding:14px 18px;margin-bottom:16px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;font-size:12.5px;">
+            <span class="fy-tag fy-tag-accent">● Published</span>
+            <span class="fy-tag" style="background:var(--fy-amber-bg);color:var(--fy-amber);">● Scheduled</span>
+            <span class="fy-tag" style="background:var(--fy-rose-bg);color:var(--fy-rose);">● Failed</span>
+            <span class="fy-tag" style="background:var(--fy-soft);color:var(--fy-text);">● Content Brief</span>
+            <span style="margin-left:auto;color:var(--muted-foreground);">Klik item di kalender untuk edit / lihat detail</span>
+          </div>
+
+          <div id="calendarGrid" class="fy-card" style="padding:14px;overflow-x:auto;"></div>
+        </div>
+
+        <!-- ===============================================================
+             VIEW: WORKSPACE USER ACTIVITY AUDIT LOG
+             =============================================================== -->
+        <div id="view-activitylog" class="fy-view-pane">
+          <div class="fy-view-head">
+            <div>
+              <h1 class="fy-rise-h1" data-rise="Activity Log">Activity Log</h1>
+              <p class="fy-view-sub">Riwayat aktivitas user di workspace (perubahan campaign, aset, share link, pengaturan, dan sinkronisasi).</p>
             </div>
+            <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
+              <input type="search" id="inpAuditLogSearch" class="fy-input" style="height:40px;width:240px;" placeholder="Cari user / aksi / target..." oninput="renderAuditLogView()">
+              <button type="button" class="fy-btn-pill fy-ghost fy-focus" onclick="loadAuditLogs()">🔄 Refresh Log</button>
+            </div>
+          </div>
+
+          <div class="fy-card" style="padding:16px;overflow-x:auto;">
+            <table style="width:100%;border-collapse:collapse;font-size:13px;">
+              <thead>
+                <tr style="text-align:left;border-bottom:1px solid var(--border);color:var(--muted-foreground);">
+                  <th style="padding:10px 8px;">Waktu</th>
+                  <th style="padding:10px 8px;">User</th>
+                  <th style="padding:10px 8px;">Role</th>
+                  <th style="padding:10px 8px;">Aksi</th>
+                  <th style="padding:10px 8px;">Ringkasan</th>
+                  <th style="padding:10px 8px;">IP</th>
+                </tr>
+              </thead>
+              <tbody id="auditLogTableBody"></tbody>
+            </table>
           </div>
         </div>
 
@@ -929,12 +1089,13 @@ try {
           <div class="fy-set">
             <div class="fy-card" style="padding:10px;">
               <div role="tablist" style="display:flex;flex-direction:column;gap:4px;">
-                <button type="button" class="fy-seg-btn active" id="setTabBtnWorkspace" style="text-align:left;justify-content:flex-start;height:44px;" onclick="switchSettingsTab('workspace')">🏷️ App Name &amp; Taxonomy</button>
-                <button type="button" class="fy-seg-btn" id="setTabBtnAi" style="text-align:left;justify-content:flex-start;height:44px;" onclick="switchSettingsTab('ai')">🤖 Gemini API &amp; Model</button>
-                <button type="button" class="fy-seg-btn" id="setTabBtnIntegrations" style="text-align:left;justify-content:flex-start;height:44px;" onclick="switchSettingsTab('integrations')">☁️ Drive &amp; Auto-Post API</button>
-                <button type="button" class="fy-seg-btn" id="setTabBtnLook" style="text-align:left;justify-content:flex-start;height:44px;" onclick="switchSettingsTab('look')">🎨 Appearance</button>
-                <button type="button" class="fy-seg-btn" id="setTabBtnPresets" style="text-align:left;justify-content:flex-start;height:44px;" onclick="switchSettingsTab('presets')">📦 Starter Templates</button>
-                <button type="button" class="fy-seg-btn" id="setTabBtnLicense" style="text-align:left;justify-content:flex-start;height:44px;" onclick="switchSettingsTab('license')">🔑 License &amp; Plan</button>
+                <button type="button" class="fy-seg-btn active" id="setTabBtnWorkspace" style="text-align:left;justify-content:flex-start;height:44px;display:inline-flex;align-items:center;gap:10px;" onclick="switchSettingsTab('workspace')"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg><span>App Name &amp; Taxonomy</span></button>
+                <button type="button" class="fy-seg-btn" id="setTabBtnAi" style="text-align:left;justify-content:flex-start;height:44px;display:inline-flex;align-items:center;gap:10px;" onclick="switchSettingsTab('ai')"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/><line x1="20" y1="9" x2="23" y2="9"/><line x1="20" y1="14" x2="23" y2="14"/><line x1="1" y1="9" x2="4" y2="9"/><line x1="1" y1="14" x2="4" y2="14"/></svg><span>Gemini API &amp; Model</span></button>
+                <button type="button" class="fy-seg-btn" id="setTabBtnIntegrations" style="text-align:left;justify-content:flex-start;height:44px;display:inline-flex;align-items:center;gap:10px;" onclick="switchSettingsTab('integrations')"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg><span>Drive &amp; Auto-Post API</span></button>
+                <button type="button" class="fy-seg-btn" id="setTabBtnLook" style="text-align:left;justify-content:flex-start;height:44px;display:inline-flex;align-items:center;gap:10px;" onclick="switchSettingsTab('look')"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg><span>Appearance</span></button>
+                <button type="button" class="fy-seg-btn" id="setTabBtnLicense" style="text-align:left;justify-content:flex-start;height:44px;display:inline-flex;align-items:center;gap:10px;" onclick="switchSettingsTab('license')"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg><span>License &amp; Plan</span></button>
+                <button type="button" class="fy-seg-btn" id="setTabBtnDocs" style="text-align:left;justify-content:flex-start;height:44px;display:inline-flex;align-items:center;gap:10px;" onclick="switchSettingsTab('docs')"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg><span>Documentation</span></button>
+                <button type="button" class="fy-seg-btn" id="setTabBtnAbout" style="text-align:left;justify-content:flex-start;height:44px;display:inline-flex;align-items:center;gap:10px;" onclick="switchSettingsTab('about')"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg><span>About</span></button>
               </div>
             </div>
 
@@ -978,10 +1139,6 @@ try {
                       <option value="Spanish"></option>
                       <option value="Japanese"></option>
                     </datalist>
-                  </label>
-                  <label style="display:grid;gap:6px;font-size:13px;font-weight:600;color:var(--muted-foreground);">
-                    Default Website Domain (UTM Fallback)
-                    <input type="url" id="inpDefaultDomain" class="fy-input" required>
                   </label>
                 </div>
 
@@ -1053,8 +1210,13 @@ try {
 
                 <div style="padding:14px 16px;border-radius:16px;background:var(--muted);display:grid;gap:12px;">
                   <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
-                    <strong>☁️ Google Drive API v3 (Asset Bank)</strong>
-                    <span id="lblGdriveCfgBadge" class="fy-meta-chip">Local Vault</span>
+                    <strong>Google Drive API v3 (Asset Bank)</strong>
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                      <span id="lblGdriveCfgBadge" class="fy-meta-chip">Local Vault</span>
+                      <button type="button" class="fy-btn-sm fy-ghost" id="btnPullGdrive" style="display:inline-flex;align-items:center;gap:6px;" onclick="pullFromGoogleDrive()">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg><span>Pull from Google Drive</span>
+                      </button>
+                    </div>
                   </div>
                   <label style="display:grid;gap:5px;font-size:12.5px;font-weight:600;color:var(--muted-foreground);">
                     Target Google Drive Folder ID (Optional — e.g. `1AbCdEfGhIjKlMnOpQrStUv`)
@@ -1099,11 +1261,11 @@ try {
                   <p style="margin:0 0 12px;font-size:13.5px;font-weight:600;color:var(--muted-foreground);">Theme</p>
                   <div style="display:flex;flex-wrap:wrap;gap:10px;">
                     <button type="button" class="fy-radio-pill" id="pillThemeLight" onclick="applyTheme('light')">
-                      <span style="width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--card);">☀️</span>
+                      <span style="width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--card);color:var(--foreground);"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg></span>
                       <span>Light</span>
                     </button>
                     <button type="button" class="fy-radio-pill" id="pillThemeDark" onclick="applyTheme('dark')">
-                      <span style="width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--card);">🌙</span>
+                      <span style="width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--card);color:var(--foreground);"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></span>
                       <span>Dark</span>
                     </button>
                   </div>
@@ -1115,40 +1277,97 @@ try {
                 </div>
               </div>
 
-              <div id="settingsPanePresets" style="display:none;gap:16px;flex-direction:column;">
+              <div id="settingsPaneLicense" style="display:none;gap:16px;align-content:start;"></div>
+
+              <div id="settingsPaneDocs" style="display:none;gap:16px;align-content:start;">
                 <div>
-                  <h2 style="margin:0;font-size:20px;font-weight:600;letter-spacing:-0.02em;">Starter Templates &amp; Clean Slate</h2>
-                  <p style="margin:4px 0 0;font-size:14px;color:var(--muted-foreground);">Load an industry preset (including sample Monthly Insights) or start completely blank.</p>
+                  <h2 style="margin:0;font-size:20px;font-weight:600;letter-spacing:-0.02em;">Panduan Penggunaan Aplikasi</h2>
+                  <p style="margin:4px 0 0;font-size:13.5px;color:var(--muted-foreground);">Ringkasan alur kerja lengkap untuk mengelola brand, cabang, konten AI, jadwal tayang, aset, dan laporan campaign.</p>
                 </div>
 
-                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;">
-                  <div style="padding:16px;border-radius:16px;background:var(--muted);display:flex;flex-direction:column;gap:8px;">
-                    <strong>✨ Blank Workspace</strong>
-                    <span style="font-size:13px;color:var(--muted-foreground);flex:1;">Clears demo brands, branches, briefs, and insights so you can start fresh.</span>
-                    <button type="button" class="fy-btn-sm fy-ghost" onclick="loadWorkspacePreset('blank', 'Clear demo brands, branches, briefs, and insights to start blank?')">Start Blank</button>
+                <div style="display:grid;gap:12px;">
+                  <div style="padding:14px 16px;border-radius:14px;background:var(--muted);">
+                    <strong style="display:block;font-size:14px;margin-bottom:6px;">1. Setup Awal (Admin Dashboard)</strong>
+                    <ul style="margin:0;padding-left:18px;font-size:13px;color:var(--muted-foreground);line-height:1.65;">
+                      <li><strong>Brands:</strong> Tambahkan Brand beserta persona/tone, kata kunci wajib, dan aturan larangan agar hasil AI sesuai karakter brand.</li>
+                      <li><strong>Branches:</strong> Buat profil tiap cabang (Kode Branch, Kota, akun Instagram/TikTok, WhatsApp, serta hashtag wajib).</li>
+                      <li><strong>Users &amp; Access:</strong> Kelola anggota tim berdasarkan role (<em>Super Admin</em>, <em>Brand Manager</em>, <em>Content Creator</em>, <em>Viewer</em>).</li>
+                      <li><strong>App Settings:</strong> Atur nama/logo aplikasi, opsi Pillar/Funnel/CTA, masukkan <strong>Gemini API Key</strong> untuk AI, dan token <strong>Google Drive / IG / TikTok</strong> bila menggunakan sinkronisasi cloud.</li>
+                    </ul>
                   </div>
 
-                  <div style="padding:16px;border-radius:16px;background:var(--muted);display:flex;flex-direction:column;gap:8px;">
-                    <strong>🛍️ Retail &amp; Apparel</strong>
-                    <span style="font-size:13px;color:var(--muted-foreground);flex:1;">Global flagship stores (Aura Studio &amp; Veloce Lab) + sample monthly analytics.</span>
-                    <button type="button" class="fy-btn-sm fy-ghost" onclick="loadWorkspacePreset('generic', 'Load the Retail & Apparel showcase preset?')">Load Retail Preset</button>
+                  <div style="padding:14px 16px;border-radius:14px;background:var(--muted);">
+                    <strong style="display:block;font-size:14px;margin-bottom:6px;">2. Pembuatan Konten &amp; Jadwal Tayang</strong>
+                    <ul style="margin:0;padding-left:18px;font-size:13px;color:var(--muted-foreground);line-height:1.65;">
+                      <li><strong>Content Hub:</strong> Klik <em>+ New Content</em>, pilih Cabang, Pillar, Funnel, dan CTA, lalu klik <strong>Save &amp; Generate Now</strong> (atau <strong>Run AI Queue</strong>) untuk membuat caption IG &amp; skrip TikTok otomatis.</li>
+                      <li><strong>Auto Post:</strong> Jadwalkan atau terbitkan konten ke Instagram &amp; TikTok. Gunakan tombol <strong>Sync Statistik IG/TikTok</strong> untuk menarik metrik terbaru secara otomatis.</li>
+                      <li><strong>Calendar:</strong> Pantau seluruh jadwal Auto Post dan Content Brief lintas cabang dalam tampilan kalender bulanan; klik item mana saja untuk mengedit.</li>
+                    </ul>
                   </div>
 
-                  <div style="padding:16px;border-radius:16px;background:var(--muted);display:flex;flex-direction:column;gap:8px;">
-                    <strong>☕ Coffee &amp; Hospitality</strong>
-                    <span style="font-size:13px;color:var(--muted-foreground);flex:1;">Specialty roastery &amp; bakehouse outlets (Kanso Roasters).</span>
-                    <button type="button" class="fy-btn-sm fy-ghost" onclick="loadWorkspacePreset('hospitality', 'Load the Coffee & Hospitality preset?')">Load F&amp;B Preset</button>
+                  <div style="padding:14px 16px;border-radius:14px;background:var(--muted);">
+                    <strong style="display:block;font-size:14px;margin-bottom:6px;">3. Asset Bank &amp; Share Link Eksternal</strong>
+                    <ul style="margin:0;padding-left:18px;font-size:13px;color:var(--muted-foreground);line-height:1.65;">
+                      <li><strong>Upload &amp; Cari Aset:</strong> Simpan gambar, video, dokumen, atau file desain per Brand &amp; Cabang. Kolom pencarian di topbar akan aktif otomatis saat Anda membuka menu <strong>Asset Bank</strong> (tekan <code>/</code> untuk fokus cepat).</li>
+                      <li><strong>Batch Share:</strong> Centang satu atau beberapa aset lalu klik <strong>Batch Share</strong> untuk membuat tautan eksternal yang dapat diberi password serta batas waktu kadaluarsa.</li>
+                    </ul>
                   </div>
 
-                  <div style="padding:16px;border-radius:16px;background:var(--muted);display:flex;flex-direction:column;gap:8px;">
-                    <strong>🚗 Automotive Dealerships</strong>
-                    <span style="font-size:13px;color:var(--muted-foreground);flex:1;">7 showroom network (Plaza Auto — BMW &amp; MINI) with full branches &amp; insights.</span>
-                    <button type="button" class="fy-btn-sm fy-ghost" onclick="loadWorkspacePreset('plaza_auto', 'Load the Plaza Auto (BMW & MINI) dealership preset?')">Load Automotive Preset</button>
+                  <div style="padding:14px 16px;border-radius:14px;background:var(--muted);">
+                    <strong style="display:block;font-size:14px;margin-bottom:6px;">4. Laporan Campaign, Insights &amp; Activity Log</strong>
+                    <ul style="margin:0;padding-left:18px;font-size:13px;color:var(--muted-foreground);line-height:1.65;">
+                      <li><strong>Campaign:</strong> Input performa konten Reels/TikTok tiap bulan (Link Konten, Thumbnail 9:16, Like, View, Comment, Leads, Ad Spend, dan Nama Sales). Nilai <strong>CPE = Spend : (Like + Comment)</strong> dihitung otomatis untuk menyusun <strong>Leaderboard 5 Besar CPE Terkecil</strong> dan <strong>4 Creative Teratas</strong>.</li>
+                      <li><strong>Share Laporan Eksternal:</strong> Klik <strong>Share Laporan</strong> di halaman Campaign untuk membuat link laporan bulanan read-only (tanpa login, bisa diproteksi password, diatur masa berlakunya, dan dicetak ke PDF).</li>
+                      <li><strong>Insights &amp; Activity Log:</strong> Lihat analisis konversi (Views → Clicks → Leads → SPK) di <strong>Insights</strong> dan pantau riwayat perubahan user di <strong>Activity Log</strong>.</li>
+                    </ul>
                   </div>
                 </div>
               </div>
 
-              <div id="settingsPaneLicense" style="display:none;gap:16px;align-content:start;"></div>
+              <div id="settingsPaneAbout" style="display:none;gap:16px;align-content:start;">
+                <div style="background:#0d0f12;color:#e5e7eb;border-radius:20px;padding:28px 30px;display:grid;gap:22px;border:1px solid #23272e;box-shadow:0 18px 40px -18px rgb(0 0 0 / 0.45);">
+                  <div style="display:flex;align-items:center;gap:14px;">
+                    <div style="width:42px;height:42px;border-radius:11px;background:var(--fy-700);color:#fff;display:grid;place-items:center;font-weight:800;font-size:18px;letter-spacing:-0.04em;flex:none;">
+                      Br
+                    </div>
+                    <div>
+                      <strong style="font-size:21px;font-weight:700;letter-spacing:-0.02em;color:#fff;">Branchly</strong>
+                    </div>
+                  </div>
+
+                  <div style="display:grid;gap:12px;font-size:12.5px;line-height:1.65;color:#cbd5e1;max-width:640px;">
+                    <div>
+                      <div>8.9.0 (64-bit Multi-Tenant Web Edition)</div>
+                      <div>&copy; <?= date('Y') ?> IRF Design. All Rights Reserved.</div>
+                    </div>
+
+                    <p style="margin:0;">
+                      Branchly dan logo Branchly merupakan merek dagang serta karya perangkat lunak yang dikembangkan oleh <strong>IRF Design</strong>. Seluruh hak cipta kode sumber, antarmuka, dan arsitektur sistem dilindungi oleh hukum yang berlaku.
+                    </p>
+
+                    <p style="margin:0;">
+                      Platform ini menggunakan layanan AI generatif <strong>Google Gemini API</strong>, penyimpanan awan <strong>Google Drive API v3</strong>, serta integrasi publikasi resmi <strong>Meta Instagram Graph API</strong> dan <strong>TikTok Content Posting API</strong>.
+                    </p>
+
+                    <div style="padding-top:6px;color:#e2e8f0;">
+                      <div>System Architecture &amp; UI/UX Design by <strong>IRF Design</strong>.</div>
+                      <div style="color:#94a3b8;">Multi-Brand Content, Asset Bank, Auto-Post &amp; Campaign Analytics Hub</div>
+                    </div>
+                  </div>
+
+                  <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;padding-top:10px;border-top:1px solid #22262c;">
+                    <div style="display:flex;gap:22px;flex-wrap:wrap;font-size:12.5px;">
+                      <a href="legal.php?tab=terms" target="_blank" rel="noopener" style="color:#e5e7eb;text-decoration:underline;text-underline-offset:3px;">Legal Notices</a>
+                      <a href="legal.php?tab=privacy" target="_blank" rel="noopener" style="color:#e5e7eb;text-decoration:underline;text-underline-offset:3px;">Privacy Policy</a>
+                    </div>
+                    <div style="display:inline-flex;align-items:center;gap:10px;">
+                      <span style="display:inline-flex;align-items:center;background:#ffffff;padding:5px 10px;border-radius:8px;">
+                        <img src="assets/img/irf-design-logo.webp" alt="IRF Design" style="height:24px;width:auto;display:block;">
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -1162,24 +1381,28 @@ try {
   <datalist id="datalistDynamicPillars"></datalist>
   <datalist id="datalistDynamicFunnels"></datalist>
   <datalist id="datalistDynamicCtas"></datalist>
+  <datalist id="datalistSalesNames"></datalist>
 
   <!-- MOBILE FLOATING PILL DOCK -->
   <nav class="fy-mobile-dock" aria-label="Mobile Navigation">
     <div class="fy-mobile-dock-inner">
       <button type="button" class="fy-dock-btn active" data-mview="dashboard" onclick="switchView('dashboard')">
-        <span>📊</span><span>Home</span>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg><span>Home</span>
       </button>
       <button type="button" class="fy-dock-btn" data-mview="content" onclick="switchView('content')">
-        <span>📝</span><span>Content</span>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg><span>Content</span>
       </button>
       <button type="button" class="fy-dock-btn" data-mview="autopost" onclick="switchView('autopost')">
-        <span>🚀</span><span>Post</span>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg><span>Post</span>
       </button>
       <button type="button" class="fy-dock-btn" data-mview="assets" onclick="switchView('assets')">
-        <span>📁</span><span>Assets</span>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg><span>Assets</span>
       </button>
       <button type="button" class="fy-dock-btn" data-mview="insights" onclick="switchView('insights')">
-        <span>📈</span><span>Insights</span>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg><span>Insights</span>
+      </button>
+      <button type="button" class="fy-dock-btn" data-mview="campaign" onclick="switchView('campaign')">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg><span>Campaign</span>
       </button>
     </div>
   </nav>
@@ -1260,11 +1483,11 @@ try {
           </label>
           <label style="display:grid;gap:5px;font-size:13px;font-weight:600;color:var(--muted-foreground);">
             Content Pillar
-            <input type="text" id="inpPillarKonten" class="fy-input" list="datalistDynamicPillars" required placeholder="Product Showcase">
+            <select id="inpPillarKonten" class="fy-input" required></select>
           </label>
           <label style="display:grid;gap:5px;font-size:13px;font-weight:600;color:var(--muted-foreground);">
             Marketing Funnel
-            <input type="text" id="inpFunnelStage" class="fy-input" list="datalistDynamicFunnels" required placeholder="TOFU (Awareness)">
+            <select id="inpFunnelStage" class="fy-input" required></select>
           </label>
         </div>
 
@@ -1289,7 +1512,7 @@ try {
         <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;">
           <label style="display:grid;gap:5px;font-size:13px;font-weight:600;color:var(--muted-foreground);">
             Target Call-To-Action (CTA)
-            <input type="text" id="inpTujuanCta" class="fy-input" list="datalistDynamicCtas" required placeholder="e.g. Book Experience">
+            <select id="inpTujuanCta" class="fy-input" required></select>
           </label>
           <label style="display:grid;gap:5px;font-size:13px;font-weight:600;color:var(--muted-foreground);">
             Initial Stage
@@ -1302,11 +1525,6 @@ try {
             </select>
           </label>
         </div>
-
-        <label style="display:grid;gap:5px;font-size:12px;font-weight:600;color:var(--muted-foreground);">
-          Auto-Generated UTM Link
-          <input type="text" id="inpUtmPreview" class="fy-input" style="height:38px;font-family:monospace;font-size:11.5px;" readonly>
-        </label>
       </div>
       <div style="padding:14px 24px 20px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;">
         <button type="button" class="fy-btn-pill fy-ghost" style="height:42px;" onclick="closeModal('modalContent')">Cancel</button>
@@ -1338,13 +1556,8 @@ try {
       <div style="padding:18px 24px;overflow-y:auto;">
         <input type="hidden" id="studioContentId" value="0">
 
-        <div style="margin-bottom:14px;padding:10px 14px;border-radius:14px;background:var(--muted);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
-          <div style="font-size:12.5px;min-width:0;">
-            <strong>Branch UTM:</strong>
-            <code id="studioUtmText" style="margin-left:6px;color:var(--fy-text);word-break:break-all;"></code>
-          </div>
+        <div style="margin-bottom:14px;padding:10px 14px;border-radius:14px;background:var(--muted);display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap;">
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" class="fy-chip" style="height:32px;font-size:12px;" onclick="copyStudioUtm()">Copy UTM</button>
             <button type="button" class="fy-chip" style="height:32px;font-size:12px;" onclick="shareStudioToWhatsApp()">Share via WhatsApp</button>
             <button type="button" class="fy-chip" style="height:32px;font-size:12px;background:var(--fy-soft);color:var(--fy-text);" onclick="launchAutopostFromStudio()">🚀 Auto-Post</button>
             <button type="button" class="fy-chip" style="height:32px;font-size:12px;" onclick="launchInsightFromStudio()">📈 Log Metrics</button>
@@ -1357,7 +1570,7 @@ try {
           <div style="background:var(--muted);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:10px;">
             <div style="display:flex;align-items:center;justify-content:space-between;">
               <div>
-                <strong style="font-size:14.5px;">📸 Instagram Caption</strong>
+                <strong style="font-size:14.5px;display:inline-flex;align-items:center;gap:6px;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/></svg><span>Instagram Caption</span></strong>
                 <div id="lblIgStats" style="font-size:12px;color:var(--fy-faint);">0 chars • 0 hashtags</div>
               </div>
               <button type="button" class="fy-chip" style="height:32px;font-size:12px;" onclick="copyTextById('studioIgCaption', 'Instagram Caption')">Copy IG</button>
@@ -1368,7 +1581,7 @@ try {
           <div style="background:var(--muted);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:10px;">
             <div style="display:flex;align-items:center;justify-content:space-between;">
               <div>
-                <strong style="font-size:14.5px;">🎬 TikTok / Reels Script</strong>
+                <strong style="font-size:14.5px;display:inline-flex;align-items:center;gap:6px;"><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.28 0 .54.04.79.1V9.01a6.33 6.33 0 0 0-.79-.05 6.34 6.34 0 0 0-6.34 6.34 6.34 6.34 0 0 0 6.34 6.34 6.34 6.34 0 0 0 6.33-6.34V8.69a8.18 8.18 0 0 0 4.78 1.52V6.76a4.85 4.85 0 0 1-1.01-.07z"/></svg><span>TikTok / Reels Script</span></strong>
                 <div style="font-size:12px;color:var(--fy-faint);">Hook 0-3s • Visuals • Voiceover • On-Screen</div>
               </div>
               <button type="button" class="fy-chip" style="height:32px;font-size:12px;" onclick="copyTextById('studioTiktokScript', 'TikTok Script')">Copy Script</button>
@@ -1484,11 +1697,11 @@ try {
         <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;">
           <label style="display:grid;gap:5px;font-size:13px;font-weight:600;color:var(--muted-foreground);">
             Content Pillar
-            <input type="text" id="inpInsightPillar" class="fy-input" list="datalistDynamicPillars" required>
+            <select id="inpInsightPillar" class="fy-input" required></select>
           </label>
           <label style="display:grid;gap:5px;font-size:13px;font-weight:600;color:var(--muted-foreground);">
             Funnel Stage
-            <input type="text" id="inpInsightFunnel" class="fy-input" list="datalistDynamicFunnels" required>
+            <select id="inpInsightFunnel" class="fy-input" required></select>
           </label>
         </div>
 
@@ -1599,8 +1812,6 @@ try {
           <label style="display:grid;gap:5px;font-size:13px;font-weight:600;color:var(--muted-foreground);">HQ / Primary Location<input type="text" id="inpBrandLocation" class="fy-input" required></label>
         </div>
 
-        <label style="display:grid;gap:5px;font-size:13px;font-weight:600;color:var(--muted-foreground);">Official Brand Website<input type="url" id="inpBrandWebsite" class="fy-input" required></label>
-
         <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;">
           <label style="display:grid;gap:5px;font-size:13px;font-weight:600;color:var(--muted-foreground);">Instagram URL<input type="url" id="inpBrandIgUrl" class="fy-input"></label>
           <label style="display:grid;gap:5px;font-size:13px;font-weight:600;color:var(--muted-foreground);">TikTok URL<input type="url" id="inpBrandTtUrl" class="fy-input"></label>
@@ -1643,13 +1854,12 @@ try {
 
         <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;">
           <label style="display:grid;gap:5px;font-size:13px;font-weight:600;color:var(--muted-foreground);">Branch Code<input type="text" id="inpMasterBranchId" class="fy-input" required></label>
-          <label style="display:grid;gap:5px;font-size:13px;font-weight:600;color:var(--muted-foreground);">Brand<input type="text" id="inpMasterBrand" class="fy-input" list="datalistDynamicBrands" required></label>
+          <label style="display:grid;gap:5px;font-size:13px;font-weight:600;color:var(--muted-foreground);">Brand<select id="inpMasterBrand" class="fy-input" required></select></label>
           <label style="display:grid;gap:5px;font-size:13px;font-weight:600;color:var(--muted-foreground);">Branch Name<input type="text" id="inpMasterNama" class="fy-input" required></label>
           <label style="display:grid;gap:5px;font-size:13px;font-weight:600;color:var(--muted-foreground);">City / Region<input type="text" id="inpMasterKota" class="fy-input" required></label>
         </div>
 
         <label style="display:grid;gap:5px;font-size:13px;font-weight:600;color:var(--muted-foreground);">Full Branch Address / Location<input type="text" id="inpMasterAlamat" class="fy-input" required></label>
-        <label style="display:grid;gap:5px;font-size:13px;font-weight:600;color:var(--muted-foreground);">Branch Website / Landing Page URL<input type="url" id="inpMasterLanding" class="fy-input" required></label>
 
         <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;">
           <label style="display:grid;gap:5px;font-size:13px;font-weight:600;color:var(--muted-foreground);">Instagram Handle<input type="text" id="inpMasterIg" class="fy-input"></label>
@@ -1737,27 +1947,6 @@ try {
   </div>
 
   <!-- =====================================================================
-       DIALOG 9: ADD AUDIT URL
-       ===================================================================== -->
-  <div class="fy-modal-backdrop" id="modalAudit">
-    <form class="fy-dialog fy-dialog-sm" onsubmit="submitAuditForm(event)">
-      <div style="padding:22px 24px 12px;display:flex;align-items:center;justify-content:space-between;">
-        <h2 style="margin:0;font-size:21px;font-weight:600;">Add Page to Audit</h2>
-        <button type="button" class="fy-circle-btn" style="width:36px;height:36px;background:var(--muted);" onclick="closeModal('modalAudit')">✕</button>
-      </div>
-      <div style="padding:6px 24px 20px;display:grid;gap:12px;">
-        <label style="display:grid;gap:5px;font-size:13px;font-weight:600;color:var(--muted-foreground);">Page URL<input type="url" id="inpAuditUrl" class="fy-input" required></label>
-        <label style="display:grid;gap:5px;font-size:13px;font-weight:600;color:var(--muted-foreground);">Brand<input type="text" id="inpAuditBrand" class="fy-input" list="datalistDynamicBrands" required></label>
-        <label style="display:grid;gap:5px;font-size:13px;font-weight:600;color:var(--muted-foreground);">Promo End Date (Optional)<input type="text" id="inpAuditPromo" class="fy-input"></label>
-      </div>
-      <div style="padding:14px 24px 20px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:10px;">
-        <button type="button" class="fy-btn-pill fy-ghost" style="height:42px;" onclick="closeModal('modalAudit')">Cancel</button>
-        <button type="submit" class="fy-btn-pill fy-primary" style="height:42px;">Add Page</button>
-      </div>
-    </form>
-  </div>
-
-  <!-- =====================================================================
        DIALOG 10: ASSET BANK — UPLOAD ASSET(S) (GOOGLE DRIVE + LOCAL)
        ===================================================================== -->
   <div class="fy-modal-backdrop" id="modalAssetUpload">
@@ -1775,7 +1964,7 @@ try {
         </div>
 
         <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;">
-          <label style="display:grid;gap:5px;font-size:13px;font-weight:600;color:var(--muted-foreground);">Brand<input type="text" id="inpAssetBrand" class="fy-input" list="datalistDynamicBrands" required></label>
+          <label style="display:grid;gap:5px;font-size:13px;font-weight:600;color:var(--muted-foreground);">Brand<select id="inpAssetBrand" class="fy-input" required></select></label>
           <label style="display:grid;gap:5px;font-size:13px;font-weight:600;color:var(--muted-foreground);">Branch (Optional)<select id="inpAssetBranch" class="fy-input"><option value="">— All Branches (Brand-Wide) —</option></select></label>
         </div>
 
@@ -1809,7 +1998,7 @@ try {
         <label style="display:grid;gap:4px;font-size:13px;font-weight:600;color:var(--muted-foreground);">Display Title<input type="text" id="inpEditAssetTitle" class="fy-input" required></label>
         <label style="display:grid;gap:4px;font-size:13px;font-weight:600;color:var(--muted-foreground);">File Name (Synced to Google Drive if linked)<input type="text" id="inpEditAssetFileName" class="fy-input" required></label>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-          <label style="display:grid;gap:4px;font-size:13px;font-weight:600;color:var(--muted-foreground);">Brand<input type="text" id="inpEditAssetBrand" class="fy-input" list="datalistDynamicBrands" required></label>
+          <label style="display:grid;gap:4px;font-size:13px;font-weight:600;color:var(--muted-foreground);">Brand<select id="inpEditAssetBrand" class="fy-input" required></select></label>
           <label style="display:grid;gap:4px;font-size:13px;font-weight:600;color:var(--muted-foreground);">Branch<select id="inpEditAssetBranch" class="fy-input"><option value="">Brand-Wide</option></select></label>
         </div>
         <label style="display:grid;gap:4px;font-size:13px;font-weight:600;color:var(--muted-foreground);">Tags<input type="text" id="inpEditAssetTags" class="fy-input"></label>
@@ -1914,10 +2103,10 @@ try {
           <div style="padding:10px 12px;border-radius:14px;background:var(--muted);display:flex;align-items:center;gap:16px;flex-wrap:wrap;">
             <strong style="font-size:12.5px;">Platforms:</strong>
             <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;cursor:pointer;">
-              <input type="checkbox" id="chkApIg" checked style="accent-color:#e1306c;width:16px;height:16px;"> 📸 Instagram
+              <input type="checkbox" id="chkApIg" checked style="accent-color:#e1306c;width:16px;height:16px;"> <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/></svg> Instagram
             </label>
             <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;cursor:pointer;">
-              <input type="checkbox" id="chkApTt" checked style="accent-color:var(--fy-700);width:16px;height:16px;"> 🎬 TikTok
+              <input type="checkbox" id="chkApTt" checked style="accent-color:var(--fy-700);width:16px;height:16px;"> <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.28 0 .54.04.79.1V9.01a6.33 6.33 0 0 0-.79-.05 6.34 6.34 0 0 0-6.34 6.34 6.34 6.34 0 0 0 6.34 6.34 6.34 6.34 0 0 0 6.33-6.34V8.69a8.18 8.18 0 0 0 4.78 1.52V6.76a4.85 4.85 0 0 1-1.01-.07z"/></svg> TikTok
             </label>
           </div>
           <label style="display:grid;gap:4px;font-size:12px;font-weight:600;color:var(--muted-foreground);">
@@ -1948,11 +2137,11 @@ try {
 
         <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;">
           <label style="display:grid;gap:4px;font-size:12.5px;font-weight:600;color:var(--muted-foreground);">
-            📸 Instagram Caption
+            <span style="display:inline-flex;align-items:center;gap:6px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/></svg> Instagram Caption</span>
             <textarea id="inpAutopostCaptionIg" class="fy-textarea" rows="4" placeholder="Instagram caption + hashtags..."></textarea>
           </label>
           <label style="display:grid;gap:4px;font-size:12.5px;font-weight:600;color:var(--muted-foreground);">
-            🎬 TikTok Caption
+            <span style="display:inline-flex;align-items:center;gap:6px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.28 0 .54.04.79.1V9.01a6.33 6.33 0 0 0-.79-.05 6.34 6.34 0 0 0-6.34 6.34 6.34 6.34 0 0 0 6.34 6.34 6.34 6.34 0 0 0 6.33-6.34V8.69a8.18 8.18 0 0 0 4.78 1.52V6.76a4.85 4.85 0 0 1-1.01-.07z"/></svg> TikTok Caption</span>
             <textarea id="inpAutopostCaptionTt" class="fy-textarea" rows="4" placeholder="TikTok caption (defaults to IG caption if blank)..."></textarea>
           </label>
         </div>
@@ -1999,6 +2188,185 @@ try {
   </div>
 
   <!-- =====================================================================
+       DIALOG 14B: CAMPAIGN CONTENT PERFORMANCE MODAL
+       ===================================================================== -->
+  <div class="fy-modal-backdrop" id="modalCampaign" onclick="if(event.target===this)closeModal('modalCampaign')">
+    <form class="fy-dialog" style="max-width:640px;" onsubmit="submitCampaignForm(event)">
+      <div style="padding:20px 24px 12px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);">
+        <h2 style="margin:0;font-size:20px;font-weight:600;" id="lblCampaignModalTitle">⭐ Input Konten Campaign</h2>
+        <button type="button" class="fy-circle-btn" style="width:36px;height:36px;background:var(--muted);" onclick="closeModal('modalCampaign')">✕</button>
+      </div>
+      <div class="fy-scroll" style="padding:16px 24px 20px;display:grid;gap:13px;overflow-y:auto;">
+        <input type="hidden" id="inpCampId" value="0">
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+          <label style="display:grid;gap:5px;font-size:12.5px;font-weight:600;color:var(--muted-foreground);">
+            Tanggal Konten
+            <input type="date" id="inpCampDate" class="fy-input" required>
+          </label>
+          <label style="display:grid;gap:5px;font-size:12.5px;font-weight:600;color:var(--muted-foreground);">
+            Branch / Cabang
+            <select id="inpCampBranch" class="fy-input" required>
+              <option value="">Pilih Cabang...</option>
+            </select>
+          </label>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+          <label style="display:grid;gap:5px;font-size:12.5px;font-weight:600;color:var(--muted-foreground);">
+            Platform
+            <select id="inpCampPlatform" class="fy-input" required>
+              <option value="Instagram">Instagram</option>
+              <option value="TikTok">TikTok</option>
+            </select>
+          </label>
+          <label style="display:grid;gap:5px;font-size:12.5px;font-weight:600;color:var(--muted-foreground);">
+            Nama Sales (Pembuat Konten)
+            <input type="text" id="inpCampSales" class="fy-input" list="datalistSalesNames" placeholder="mis. Andi Pratama" required>
+          </label>
+        </div>
+
+        <label style="display:grid;gap:5px;font-size:12.5px;font-weight:600;color:var(--muted-foreground);">
+          Judul / Nama Konten (Opsional)
+          <input type="text" id="inpCampTitle" class="fy-input" placeholder="mis. Promo Akhir Tahun Reels">
+        </label>
+
+        <label style="display:grid;gap:5px;font-size:12.5px;font-weight:600;color:var(--muted-foreground);">
+          Link Konten (URL Instagram / TikTok)
+          <input type="url" id="inpCampUrl" class="fy-input" placeholder="https://www.instagram.com/reel/..." required>
+        </label>
+
+        <div class="fy-media-box">
+          <div class="fy-logo-thumb" id="previewCampThumb" style="width:45px;height:80px;border-radius:10px;">9:16</div>
+          <div style="flex:1;min-width:0;display:grid;gap:6px;">
+            <span style="font-size:12.5px;font-weight:600;color:var(--muted-foreground);">Thumbnail Reels 9:16 (Upload atau Paste URL)</span>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <input type="text" id="inpCampThumb" class="fy-input" style="flex:1;height:38px;font-size:13px;" placeholder="https://... atau upload gambar" oninput="refreshThumbPreview('previewCampThumb', this.value, 'TH')">
+              <label class="fy-chip" style="height:38px;cursor:pointer;">
+                <span>📤 Upload</span>
+                <input type="file" accept="image/*" style="display:none;" onchange="handleMediaUpload(this, 'inpCampThumb', 'previewCampThumb')">
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;">
+          <label style="display:grid;gap:4px;font-size:12px;font-weight:600;color:var(--muted-foreground);">
+            Jumlah Like
+            <input type="number" id="inpCampLikes" class="fy-input" min="0" value="0" oninput="updateCampaignCpePreview()">
+          </label>
+          <label style="display:grid;gap:4px;font-size:12px;font-weight:600;color:var(--muted-foreground);">
+            Jumlah View
+            <input type="number" id="inpCampViews" class="fy-input" min="0" value="0" oninput="updateCampaignCpePreview()">
+          </label>
+          <label style="display:grid;gap:4px;font-size:12px;font-weight:600;color:var(--muted-foreground);">
+            Jumlah Komen
+            <input type="number" id="inpCampComments" class="fy-input" min="0" value="0" oninput="updateCampaignCpePreview()">
+          </label>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+          <label style="display:grid;gap:4px;font-size:12.5px;font-weight:600;color:var(--muted-foreground);">
+            Leads
+            <input type="number" id="inpCampLeads" class="fy-input" min="0" value="0">
+          </label>
+          <label style="display:grid;gap:4px;font-size:12.5px;font-weight:600;color:var(--muted-foreground);">
+            Nominal Ads yg Digunakan (Rp)
+            <input type="number" id="inpCampSpend" class="fy-input" min="0" step="100" value="0" oninput="updateCampaignCpePreview()">
+          </label>
+        </div>
+
+        <div style="padding:12px 14px;border-radius:14px;background:var(--fy-soft);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+          <div>
+            <span style="font-size:12px;font-weight:600;color:var(--fy-text);display:block;">Estimasi CPE = Spend : (Like + Comment)</span>
+            <span id="lblCampLvkPreview" style="font-size:12px;color:var(--muted-foreground);">Total Like + Comment: 0</span>
+          </div>
+          <strong id="lblCampCpePreview" style="font-size:18px;color:var(--fy-text);">Rp 0</strong>
+        </div>
+
+        <label style="display:grid;gap:4px;font-size:12.5px;font-weight:600;color:var(--muted-foreground);">
+          Catatan (Opsional)
+          <input type="text" id="inpCampNotes" class="fy-input" placeholder="Catatan campaign...">
+        </label>
+      </div>
+      <div style="padding:14px 24px 20px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:10px;">
+        <button type="button" class="fy-btn-pill fy-ghost" style="height:42px;" onclick="closeModal('modalCampaign')">Batal</button>
+        <button type="submit" class="fy-btn-pill fy-primary" style="height:42px;" id="btnSaveCampaign">Simpan Konten</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- =====================================================================
+       MODAL 14B: SHARE EXTERNAL CAMPAIGN REPORT LINK
+       ===================================================================== -->
+  <div class="fy-modal-backdrop" id="modalCampaignShare" onclick="if(event.target===this)closeModal('modalCampaignShare')">
+    <div class="fy-dialog" style="max-width:640px;">
+      <div class="fy-dialog-head">
+        <h2>🔗 Share Laporan Campaign (External Link)</h2>
+        <button type="button" class="fy-circle-btn" onclick="closeModal('modalCampaignShare')">✕</button>
+      </div>
+      <div style="padding:20px 24px;display:grid;gap:16px;max-height:78vh;overflow-y:auto;">
+        <form onsubmit="submitCampaignShare(event)" style="display:grid;gap:12px;padding:14px;border:1px solid var(--border);border-radius:14px;background:var(--fy-soft);">
+          <div style="font-size:13px;font-weight:700;">Buat Link Laporan Read-Only (Tanpa Login)</div>
+          <div style="display:grid;grid-template-columns:1fr 160px;gap:10px;">
+            <label style="display:grid;gap:4px;font-size:12px;font-weight:600;color:var(--muted-foreground);">
+              Judul Laporan
+              <input type="text" id="inpCampShareTitle" class="fy-input" placeholder="Laporan Campaign Bulanan..." required>
+            </label>
+            <label style="display:grid;gap:4px;font-size:12px;font-weight:600;color:var(--muted-foreground);">
+              Periode Bulan
+              <input type="month" id="inpCampShareMonth" class="fy-input" required>
+            </label>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+            <label style="display:grid;gap:4px;font-size:12px;font-weight:600;color:var(--muted-foreground);">
+              Filter Brand (Opsional)
+              <select id="selCampShareBrand" class="fy-input">
+                <option value="">Semua Brand</option>
+              </select>
+            </label>
+            <label style="display:grid;gap:4px;font-size:12px;font-weight:600;color:var(--muted-foreground);">
+              Filter Cabang (Opsional)
+              <select id="selCampShareBranch" class="fy-input">
+                <option value="">Semua Cabang</option>
+              </select>
+            </label>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+            <label style="display:grid;gap:4px;font-size:12px;font-weight:600;color:var(--muted-foreground);">
+              Password Akses (Opsional)
+              <input type="password" id="inpCampSharePw" class="fy-input" placeholder="Kosongkan jika publik">
+            </label>
+            <label style="display:grid;gap:4px;font-size:12px;font-weight:600;color:var(--muted-foreground);">
+              Masa Berlaku Link
+              <select id="selCampShareExpiry" class="fy-input" onchange="document.getElementById('wrapCampShareCustomExp').style.display=this.value==='custom'?'grid':'none'">
+                <option value="1h">1 Jam</option>
+                <option value="24h">24 Jam</option>
+                <option value="7d" selected>7 Hari</option>
+                <option value="30d">30 Hari</option>
+                <option value="custom">Tanggal &amp; Jam Custom</option>
+                <option value="never">Tanpa Batas Waktu</option>
+              </select>
+            </label>
+          </div>
+          <label id="wrapCampShareCustomExp" style="display:none;gap:4px;font-size:12px;font-weight:600;color:var(--muted-foreground);">
+            Tanggal &amp; Jam Berakhir
+            <input type="datetime-local" id="inpCampShareCustomExp" class="fy-input">
+          </label>
+          <div style="display:flex;justify-content:flex-end;">
+            <button type="submit" class="fy-btn-pill fy-primary" id="btnCreateCampShare">Generate Link Laporan</button>
+          </div>
+        </form>
+
+        <div>
+          <div style="font-size:13px;font-weight:700;margin-bottom:8px;">Daftar Link Laporan Eksternal</div>
+          <div id="campaignShareLinksList" style="display:grid;gap:8px;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
        DIALOG 15: CONFIRMATION DIALOG
        ===================================================================== -->
   <div class="fy-modal-backdrop" id="modalConfirm">
@@ -2017,6 +2385,6 @@ try {
 
 </div>
 
-<script src="assets/js/app.js?v=8.0"></script>
+<script src="assets/js/app.js?v=9.5"></script>
 </body>
 </html>

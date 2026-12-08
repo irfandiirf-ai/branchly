@@ -14,10 +14,15 @@ final class Auth
             return;
         }
         if (session_status() === PHP_SESSION_NONE) {
+            $isHttps = (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off')
+                || ((string) ($_SERVER['SERVER_PORT'] ?? '') === '443')
+                || strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https';
+
             session_name('BRANCHLY_SESS');
             session_set_cookie_params([
                 'lifetime' => 86400 * 7,
                 'path' => '/',
+                'secure' => $isHttps,
                 'httponly' => true,
                 'samesite' => 'Lax',
             ]);
@@ -248,5 +253,23 @@ final class Auth
         unset($user['password_hash']);
 
         return $user;
+    }
+
+    public static function csrfToken(): string
+    {
+        self::startSession();
+        if (empty($_SESSION['branchly_csrf']) || !is_string($_SESSION['branchly_csrf'])) {
+            $_SESSION['branchly_csrf'] = bin2hex(random_bytes(32));
+        }
+        return $_SESSION['branchly_csrf'];
+    }
+
+    public static function verifyCsrfToken(?string $token): void
+    {
+        $expected = self::csrfToken();
+        $provided = trim((string) $token);
+        if ($provided === '' || !hash_equals($expected, $provided)) {
+            throw new \RuntimeException('Token keamanan (CSRF) tidak valid. Silakan muat ulang halaman.');
+        }
     }
 }

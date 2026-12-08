@@ -7,10 +7,13 @@ date_default_timezone_set('Asia/Jakarta');
 require_once __DIR__ . '/app/Env.php';
 require_once __DIR__ . '/app/MasterDatabase.php';
 require_once __DIR__ . '/app/Auth.php';
+require_once __DIR__ . '/app/Security.php';
 
 use App\Auth;
 use App\MasterDatabase;
+use App\Security;
 
+Security::sendHeaders();
 Auth::startSession();
 
 if (isset($_GET['logout'])) {
@@ -30,6 +33,7 @@ $ringSizes = [300, 372, 452, 542, 644, 758, 884, 1000];
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="<?= htmlspecialchars(Auth::csrfToken(), ENT_QUOTES, 'UTF-8') ?>">
   <title>Owner Console — <?= htmlspecialchars($platformName, ENT_QUOTES, 'UTF-8') ?></title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -820,6 +824,46 @@ $ringSizes = [300, 372, 452, 542, 644, 758, 884, 1000];
               <button type="submit" class="fy-btn-pill fy-primary">Perbarui Kredensial Owner</button>
             </div>
           </form>
+
+          <div class="fy-card" style="margin-top:20px;max-width:860px;display:grid;gap:14px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+              <div>
+                <h2 style="margin:0;font-size:18px;">⏰ Cron Job &amp; Backup Otomatis Terjadwal</h2>
+                <p style="margin:4px 0 0;font-size:13px;color:var(--muted-foreground);">
+                  Menjalankan Auto-Post terjadwal, Auto-Fetch Statistik IG/TikTok, dan Backup Harian otomatis (retensi 14 arsip terbaru).
+                </p>
+              </div>
+              <button type="button" class="fy-btn-pill fy-primary" id="btnOwnerRunBackup" onclick="runOwnerBackupNow()">📦 Buat Backup Sekarang</button>
+            </div>
+
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;padding:12px;border-radius:12px;background:var(--fy-soft);font-size:12.5px;">
+              <div><span style="color:var(--muted-foreground);display:block;">Cron Terakhir Jalan</span><strong id="lblCronLastRun">-</strong></div>
+              <div><span style="color:var(--muted-foreground);display:block;">Sync Statistik Terakhir</span><strong id="lblCronLastSync">-</strong></div>
+              <div><span style="color:var(--muted-foreground);display:block;">Backup Harian Terakhir</span><strong id="lblCronLastBackup">-</strong></div>
+            </div>
+
+            <div style="display:grid;gap:8px;font-size:12.5px;">
+              <div>
+                <strong>Perintah Crontab Linux (setiap 5 menit):</strong>
+                <div style="display:flex;gap:8px;align-items:center;margin-top:4px;">
+                  <code id="lblCronCrontab" style="flex:1;padding:8px 10px;border-radius:8px;background:var(--fy-soft);overflow-x:auto;">*/5 * * * * php cron.php >/dev/null 2>&1</code>
+                  <button type="button" class="fy-btn-pill fy-ghost" style="height:34px;" onclick="copyText(document.getElementById('lblCronCrontab').textContent)">Copy</button>
+                </div>
+              </div>
+              <div>
+                <strong>Atau Trigger via HTTP Cron URL (cPanel / UptimeRobot / Cron-Job.org):</strong>
+                <div style="display:flex;gap:8px;align-items:center;margin-top:4px;">
+                  <code id="lblCronHttpUrl" style="flex:1;padding:8px 10px;border-radius:8px;background:var(--fy-soft);overflow-x:auto;">-</code>
+                  <button type="button" class="fy-btn-pill fy-ghost" style="height:34px;" onclick="copyText(ownerState.cronUrl)">Copy</button>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <strong style="font-size:13px;display:block;margin-bottom:8px;">Daftar Arsip Backup (storage/backups/)</strong>
+              <div id="ownerBackupsList" style="display:grid;gap:8px;"></div>
+            </div>
+          </div>
         </div>
 
       </main>
@@ -1035,6 +1079,10 @@ $ringSizes = [300, 372, 452, 542, 644, 758, 884, 1000];
   async function ownerApi(action, payload = null) {
     const opts = { method: payload ? 'POST' : 'GET', headers: {} };
     if (payload) {
+      const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+      if (csrfMeta && csrfMeta.content) {
+        opts.headers['X-CSRF-Token'] = csrfMeta.content;
+      }
       opts.headers['Content-Type'] = 'application/json';
       opts.body = JSON.stringify(payload);
     }
@@ -1053,6 +1101,66 @@ $ringSizes = [300, 372, 452, 542, 644, 758, 884, 1000];
   function toggleCustomDuration() {
     const val = document.getElementById('genDurationPreset').value;
     document.getElementById('wrapGenCustomDays').style.display = val === 'custom' ? 'grid' : 'none';
+  }
+
+  function renderOwnerBackups() {
+    const cs = ownerState.cronStatus || {};
+    const lr = document.getElementById('lblCronLastRun');
+    const ls = document.getElementById('lblCronLastSync');
+    const lb = document.getElementById('lblCronLastBackup');
+    const ct = document.getElementById('lblCronCrontab');
+    const hu = document.getElementById('lblCronHttpUrl');
+    if (lr) lr.textContent = cs.last_run_at || 'Belum pernah';
+    if (ls) ls.textContent = cs.last_metrics_sync_at || 'Belum pernah';
+    if (lb) lb.textContent = cs.last_backup_date ? `${cs.last_backup_date} (${cs.last_backup_file || ''})` : 'Belum pernah';
+    if (ct && cs.cron_cli) ct.textContent = `*/5 * * * * ${cs.cron_cli} >/dev/null 2>&1`;
+    if (hu && ownerState.cronUrl) hu.textContent = ownerState.cronUrl;
+
+    const wrap = document.getElementById('ownerBackupsList');
+    if (!wrap) return;
+    const list = ownerState.backups || [];
+    if (list.length === 0) {
+      wrap.innerHTML = '<p style="margin:0;font-size:12.5px;color:var(--muted-foreground);">Belum ada arsip backup. Klik "Buat Backup Sekarang" atau tunggu cron harian.</p>';
+      return;
+    }
+    wrap.innerHTML = list.map((b) => `
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;flex-wrap:wrap;">
+        <div style="font-size:13px;">
+          <strong>${escHtml(b.filename)}</strong>
+          <div style="font-size:11.5px;color:var(--muted-foreground);">${escHtml(b.created_at)} · ${formatBytes(b.size_bytes)}</div>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <a href="owner_api.php?action=download_system_backup&file=${encodeURIComponent(b.filename)}" class="fy-btn-pill fy-ghost" style="height:32px;padding:0 12px;font-size:12px;text-decoration:none;display:inline-flex;align-items:center;">📥 Download</a>
+          <button type="button" class="fy-btn-pill fy-ghost" style="height:32px;padding:0 12px;font-size:12px;color:var(--fy-rose);" onclick="deleteOwnerBackup('${escHtml(b.filename)}')">🗑️</button>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  async function runOwnerBackupNow() {
+    const btn = document.getElementById('btnOwnerRunBackup');
+    if (btn) btn.disabled = true;
+    try {
+      const res = await ownerApi('owner_run_backup', {});
+      ownerState.backups = res.backups || [];
+      renderOwnerBackups();
+      sayToast(res.message || 'Backup selesai!');
+    } catch (err) {
+      sayToast(err.message, true);
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  async function deleteOwnerBackup(filename) {
+    try {
+      const res = await ownerApi('owner_delete_backup', { filename });
+      ownerState.backups = res.backups || [];
+      renderOwnerBackups();
+      sayToast(res.message || 'Backup dihapus.');
+    } catch (err) {
+      sayToast(err.message, true);
+    }
   }
 
   function formatBytes(bytes) {
@@ -1086,6 +1194,9 @@ $ringSizes = [300, 372, 452, 542, 644, 758, 884, 1000];
       ownerState.owner = data.owner || {};
       ownerState.activateBaseUrl = data.activate_base_url || '';
       ownerState.cronUrl = data.cron_url || '';
+      ownerState.backups = data.backups || [];
+      ownerState.cronStatus = data.cron_status || {};
+      renderOwnerBackups();
 
       document.getElementById('lblOwnPlatformName').textContent = ownerState.platform.platform_name || 'Branchly';
       document.getElementById('lblOwnDbDriver').textContent = (data.db_driver || 'SQLITE') + ' Engine';

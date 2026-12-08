@@ -580,15 +580,13 @@ final class GeminiService
      */
     public static function auditWebPage(string $url): array
     {
-        $cleanUrl = trim($url);
-        if (!filter_var($cleanUrl, FILTER_VALIDATE_URL)) {
-            throw new RuntimeException('Invalid URL.');
-        }
+        require_once __DIR__ . '/Security.php';
+        $cleanUrl = Security::assertSafePublicUrl($url);
 
         $start = microtime(true);
         [$status, $html, $curlErr] = self::executeCurl($cleanUrl, 'GET', [
             'Accept: text/html,application/xhtml+xml',
-        ], null, 15);
+        ], null, 15, false);
         $elapsedMs = (int) round((microtime(true) - $start) * 1000);
 
         if ($curlErr !== '') {
@@ -843,7 +841,8 @@ final class GeminiService
         string $method = 'GET',
         array $headers = [],
         ?string $body = null,
-        int $timeoutSec = 45
+        int $timeoutSec = 45,
+        bool $allowRedirects = true
     ): array {
         $ch = curl_init($url);
         if ($ch === false) {
@@ -857,8 +856,8 @@ final class GeminiService
 
         $opts = [
             CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_FOLLOWLOCATION => true,
-            CURLOPT_MAXREDIRS => 5,
+            CURLOPT_FOLLOWLOCATION => $allowRedirects,
+            CURLOPT_MAXREDIRS => $allowRedirects ? 5 : 0,
             CURLOPT_TIMEOUT => $timeoutSec,
             CURLOPT_CONNECTTIMEOUT => 12,
             CURLOPT_CUSTOMREQUEST => $method,
@@ -866,6 +865,11 @@ final class GeminiService
             CURLOPT_USERAGENT => $userAgent,
             CURLOPT_ENCODING => '',
         ];
+
+        if (defined('CURLPROTO_HTTP') && defined('CURLPROTO_HTTPS')) {
+            $opts[CURLOPT_PROTOCOLS] = CURLPROTO_HTTP | CURLPROTO_HTTPS;
+            $opts[CURLOPT_REDIR_PROTOCOLS] = CURLPROTO_HTTP | CURLPROTO_HTTPS;
+        }
 
         if (!$isGeminiApi && defined('CURL_HTTP_VERSION_1_1')) {
             $opts[CURLOPT_HTTP_VERSION] = CURL_HTTP_VERSION_1_1;

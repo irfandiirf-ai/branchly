@@ -1,5 +1,6 @@
 /storage/*.sqlite*
 /storage/tenants/
+/storage/backups/
 /uploads/*
 !/uploads/.htaccess
 .env

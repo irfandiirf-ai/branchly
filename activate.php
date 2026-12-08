@@ -7,10 +7,13 @@ date_default_timezone_set('Asia/Jakarta');
 require_once __DIR__ . '/app/Env.php';
 require_once __DIR__ . '/app/MasterDatabase.php';
 require_once __DIR__ . '/app/Auth.php';
+require_once __DIR__ . '/app/Security.php';
 
 use App\Auth;
 use App\MasterDatabase;
+use App\Security;
 
+Security::sendHeaders();
 Auth::startSession();
 
 if (Auth::isLoggedIn()) {
@@ -322,6 +325,8 @@ $ringSizes = [300, 372, 452, 542, 644, 758, 884, 1000];
   <footer class="foot">
     <span><?= htmlspecialchars($wsName, ENT_QUOTES, 'UTF-8') ?> — Commercial Workspace Activation</span>
     <nav>
+      <a href="legal.php?tab=terms">Syarat &amp; Ketentuan</a>
+      <a href="legal.php?tab=privacy">Privasi</a>
       <a href="login.php">Sign In</a>
       <a href="owner.php">Owner Console</a>
     </nav>
