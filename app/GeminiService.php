@@ -96,12 +96,13 @@ final class GeminiService
             '',
             'REQUIREMENTS FOR `tiktok_script` (BAHASA INDONESIA ONLY):',
             '- Language: Natural, conversational Bahasa Indonesia (easy to speak on camera, engaging, and persuasive).',
+            '- Keep the script SHORT, PUNCHY, and FAST-PACED (15–25 seconds total, around 40–65 spoken words). Use 1 crisp line per block—no long paragraphs.',
             '- Structure the script into crisp production blocks aligned with "' . $pillarKonten . '" & "' . $funnelStage . '":',
-            '  [HOOK 0-3s]: Scroll-stopping spoken line + opening visual action.',
-            '  [VISUAL / SHOT LIST]: Second-by-second camera angles & b-roll sequence.',
-            '  [VOICEOVER (VO)]: Natural spoken narration matching the brand voice.',
-            '  [ON-SCREEN TEXT]: Punchy text overlays per beat.',
-            '  [CLOSING & CTA]: Final call-to-action directing viewers to ' . $branch['nama_cabang'] . ($waNumber !== '' ? ' via WhatsApp ' . $waNumber : '') . ' (no website/URL links).',
+            '  [HOOK 0-3s]: 1 short scroll-stopping spoken line + visual.',
+            '  [VISUAL / SHOT LIST]: 2–3 brief bullet shots (max 1 line each).',
+            '  [VOICEOVER (VO)]: Concise spoken narration (max 3–4 short sentences).',
+            '  [ON-SCREEN TEXT]: 2–3 punchy short phrases.',
+            '  [CLOSING & CTA]: 1 crisp closing line directing viewers to ' . $branch['nama_cabang'] . ($waNumber !== '' ? ' via WhatsApp ' . $waNumber : '') . ' (no website/URL links).',
             '- NEVER merge the Instagram caption inside `tiktok_script` or vice versa.',
         ]);
 
@@ -149,7 +150,7 @@ final class GeminiService
                         ],
                         'tiktok_script' => [
                             'type' => 'STRING',
-                            'description' => 'Structured TikTok/Reels script in BAHASA INDONESIA: [HOOK 0-3s], [VISUAL / SHOT LIST], [VOICEOVER (VO)], [ON-SCREEN TEXT], and [CLOSING & CTA] with WhatsApp contact (no URLs).',
+                            'description' => 'Short, punchy TikTok/Reels script in BAHASA INDONESIA (15-25s, ~40-65 spoken words): [HOOK 0-3s], [VISUAL / SHOT LIST], [VOICEOVER (VO)], [ON-SCREEN TEXT], and [CLOSING & CTA] with WhatsApp contact (no URLs).',
                         ],
                     ],
                     'required' => ['ig_caption', 'tiktok_script'],
